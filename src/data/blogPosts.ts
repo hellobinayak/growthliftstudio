@@ -20,6 +20,59 @@ export interface BlogPost {
 
 export const blogPosts: BlogPost[] = [
   {
+    slug: "why-remodeling-ad-leads-dont-become-appointments",
+    title: "Why Remodeling Ad Leads Don't Become Appointments",
+    metaDescription: "Your ads bring form fills but few booked estimates. Here are five fixes for response time, offers, forms, scheduling and reminders.",
+    date: "November 17, 2026",
+    datePublished: "2026-11-17",
+    dateModified: "2026-11-17",
+    readTime: "4 min read",
+    category: "Lead Conversion",
+    excerpt: "Say you spend $3,000 on ads in a month and 45 homeowners fill out your form. Three end up on your calendar. Here is how to fix the five steps after the form fill.",
+    coverImage: "/images/kitchen-remodel-lead-gen.png",
+    content: `
+Say you spend $3,000 on ads in a month and 45 homeowners fill out your form. Three end up on your calendar. Your cost per lead is about $67. Your cost per appointment is $1,000.
+
+Many remodelers blame the ad platform at this point. Look at what happens after the form fill instead. The ad did its job when the homeowner submitted the form, and five steps after it decide whether the lead reaches your calendar.
+
+For a kitchen and bath remodeler in Columbus, Ohio, spending $1,200 a month produced 24 form submissions and eight booked appointments, cutting their cost per appointment to $150.
+
+## Google and Meta leads need different follow-up
+
+A homeowner who searches "kitchen remodeling contractor near me" wants a contractor soon. Call fast and offer a visit time. A homeowner who sees your bathroom photos on Instagram is earlier in the decision. Offer the lead a short design call and a price range first, and save the in-home visit for the second conversation. Our guide to [Facebook ads for bathroom remodeling contractors](/blog/facebook-ads-bathroom-remodeling-contractors) covers the Meta side in more detail.
+
+## 1. Slow response
+
+You spend the day on job sites. A form comes in at 10:30 AM and you see it at 6:00 PM. By then the homeowner has talked to other contractors. [An InsideSales study published in Harvard Business Review](https://hbr.org/2011/03/the-short-life-of-online-sales-leads) showed firms contacting prospects within five minutes are 21 times more likely to qualify the prospective buyer than those waiting 30 minutes.
+
+Set up an automatic text to go out within two minutes of every submission, with a link to your calendar. A crew lead in the middle of a rough-in does not have time to reply within two minutes, so let software send the first message.
+
+## 2. A free estimate offer
+
+Many remodeling ads say "Call for a free estimate." The offer attracts homeowners collecting bids to find the lowest price. Offer something specific instead, such as a design consultation with budget planning or a cost guide for your region. Choose an offer your team will deliver every time, and use the same wording in the ad, on the landing page and in the confirmation text. For search campaigns, see our [kitchen remodeling Google Ads guide](/blog/google-ads-kitchen-remodeling-contractors).
+
+## 3. No qualification
+
+A form with only name, phone and email fills your calendar with renters, small repairs and budgets below your minimum job size. Add four questions: do you own the home, what is the scope (full renovation or cosmetic update), what is your budget range, and when do you want to start. Set the budget ranges around your own minimum job. Your form fills will drop. Your cost per appointment should drop too, because you stop paying to talk with people who are not a fit.
+
+## 4. Phone tag
+
+You get an email alert and call two hours later. The homeowner ignores the unknown number, so you leave a voicemail. The callback arrives while you run equipment, and three days pass. The job goes to another builder.
+
+Remove the delay by showing a scheduling calendar on the confirmation page right after the form submits. Let the homeowner pick a 15-minute call before leaving the page. Send the same calendar link by text so a homeowner who closes the tab still has it.
+
+## 5. No-shows after booking
+
+Homeowners get nervous between the booking and the visit. They worry about sales pressure and surprise pricing. Send three messages: a confirmation right away with a short video of what the visit covers, a message the day before with photos and price ranges from a finished local project, and a text two hours before from the person who will visit. Track your show rate for 30 days before and after you add the sequence.
+
+## Measure cost per appointment
+
+Cost per lead hides all five problems. Divide your monthly ad spend by the number of appointments held, and track the result separately for Google and Meta. When the number rises, check the five steps above in order.
+
+Growth Lift Studio builds Google and Meta campaigns with built-in qualification and self-scheduling for US home improvement contractors. [Book a free lead follow-up audit](/contact) and we will review your form, your response time and your confirmation messages.
+    `,
+  },
+  {
     slug: "kitchen-remodeling-ppc-google-ads",
     title: "Kitchen Remodeling PPC: How to Build a Google Ads Campaign That Generates Qualified Leads",
     metaDescription: "A step-by-step guide to structuring Google Ads for kitchen remodeling contractors, from keyword selection to call tracking, built to cut wasted spend.",
