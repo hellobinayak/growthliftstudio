@@ -20,6 +20,153 @@ export interface BlogPost {
 
 export const blogPosts: BlogPost[] = [
   {
+    slug: "kitchen-remodeling-ppc-keywords",
+    title: "Kitchen Remodeling PPC Keywords: What to Target and Exclude",
+    metaDescription: "Stop wasting ad spend on bad search terms. Learn high-intent kitchen remodeling PPC keywords, local modifiers, and negative lists to protect your budget.",
+    date: "December 9, 2026",
+    datePublished: "2026-12-09",
+    dateModified: "2026-12-09",
+    readTime: "5 min read",
+    category: "Google Ads",
+    excerpt: "Bid on broad kitchen remodel terms and your monthly budget vanishes in days. Here are the high-intent keywords to target and the negative terms to block.",
+    coverImage: "/images/kitchen-remodeling-ppc-keywords.png",
+    content: `
+Google Ads clicks for kitchen remodeling cost between $18 and $45 in most US metro areas. Bid on the wrong search terms and your monthly budget vanishes in days without booking a single project estimate.
+
+Many contractors target broad terms like "kitchen remodel ideas" or "modern kitchen photos." These searchers want Pinterest inspiration, not an in-home contractor meeting. Winning accounts focus on commercial search intent, local modifiers, and aggressive negative keyword lists.
+
+Our parent [kitchen remodeling Google Ads guide](/blog/google-ads-kitchen-remodeling-contractors) outlines overall account structure. This post covers the exact search terms to run and the negative terms to block.
+
+## Search Intent Decides Conversion Rates
+
+Keyword volume often misleads contractors. High volume terms look tempting in the Google Keyword Planner, but broad queries produce low conversion rates.
+
+Homeowners progress through distinct search stages:
+- Research Phase: "kitchen island dimensions" or "small kitchen layouts." These users plan DIY projects or browse design trends.
+- Comparison Phase: "granite vs quartz countertops cost." These users compare materials before establishing a total renovation budget.
+- Commercial Buyer Phase: "hire kitchen remodeler near me" or "full kitchen renovation cost [city]." These homeowners have funds, own their property, and need an estimate.
+
+Your PPC budget belongs exclusively in the commercial buyer phase. Leave research terms to organic blog content.
+
+## High-Intent Target Keywords to Build Around
+
+Group your target search terms by specific project intent. Keep your primary target list between 15 and 25 terms.
+
+### 1. General Kitchen Remodeling Search Terms
+Build phrase match and exact match ad groups around direct hiring phrases:
+- "kitchen remodeling contractors near me"
+- "kitchen renovation company [city]"
+- "hire kitchen remodeler [city]"
+- "local kitchen remodelers"
+- "full kitchen renovation contractor"
+
+### 2. Cabinet and Surface Replacement
+Cabinet work represents a major portion of project revenue. Segment these terms into separate ad groups with dedicated landing pages:
+- "custom kitchen cabinet installers [city]"
+- "kitchen cabinet replacement contractors"
+- "cabinet refacing company [city]"
+- "kitchen countertop installation contractors"
+
+### 3. Cost and Pricing Queries
+Homeowners searching costs want realistic planning numbers before calling builders. Direct these searches to a landing page with a transparent investment guide:
+- "kitchen remodel cost [city]"
+- "cost of full kitchen renovation"
+- "average cost to remodel a 10x10 kitchen"
+
+Review our breakdown on [why remodeling ad leads don't become appointments](/blog/why-remodeling-ad-leads-dont-become-appointments) to align your sales follow-up with these commercial searches.
+
+## Local Modifiers Protect Your Service Radius
+
+National search terms drain local ad budgets. If your shop operates in Columbus, Ohio, you do not want clicks from Cleveland or Cincinnati.
+
+Pair your core service keywords with specific geographic identifiers:
+- City modifiers: "kitchen remodelers Dublin OH" or "kitchen contractor Upper Arlington"
+- County modifiers: "kitchen renovation Franklin County"
+- Neighborhood modifiers: target affluent zip codes where homeowners possess remodeling budgets above $50,000
+
+Set your Google Ads location settings to "Presence: People in or regularly in your included locations." Do not select "Presence or Interest," or Google will show your ads to people outside your territory who search your city name.
+
+## Match Types: Stop Using Broad Match
+
+Broad match gives Google permission to show your ads for loose variations. A broad match keyword like *kitchen contractor* triggers ads for "subcontractor jobs kitchen install" or "commercial restaurant kitchen repair."
+
+Use two match types exclusively:
+- Phrase Match ("keyword"): Shows your ad when the user query includes the meaning of your keyword. Example: "kitchen remodeling contractor" triggers searches like *best kitchen remodeling contractor in Dallas*.
+- Exact Match ([keyword]): Shows your ad only when the search matches your phrase or close variants. Example: [kitchen remodelers near me] shows only for the exact query.
+
+Combining phrase match for discovery with exact match for your highest-converting terms maintains budget control.
+
+## The Negative Keyword Master List
+
+Negative keywords prevent your ads from appearing on irrelevant searches. Adding a comprehensive negative list before launching your campaign saves thousands of dollars in wasted ad spend.
+
+Add these negative keyword categories immediately:
+
+### DIY and Hobby Terms
+Homeowners completing their own work will click your ads and bounce:
+- diy
+- do it yourself
+- how to
+- tutorial
+- plans
+- blueprints
+- step by step
+
+### Employment and Salary Queries
+Job seekers searching construction employment will exhaust your daily budget:
+- jobs
+- hiring
+- careers
+- salary
+- wages
+- apprenticeship
+- resume
+- employment
+
+### Low-Budget and Bargain Terms
+Price shoppers searching discount materials will reject standard remodeling proposals:
+- cheap
+- cheapest
+- budget
+- free
+- wholesale
+- clearance
+- surplus
+- used
+- liquidators
+
+### Design Inspiration and Media
+Users browsing entertainment media do not plan immediate renovations:
+- ideas
+- photos
+- pictures
+- pinterest
+- youtube
+- tv show
+- magazine
+- software
+- app
+- virtual design tool free
+
+### Unrelated Trades and Commercial Work
+Block commercial and unrelated residential search queries:
+- commercial kitchen
+- restaurant kitchen
+- industrial
+- apartment kitchen repair
+- mobile home
+- trailer
+
+## Review Your Search Terms Report Weekly
+
+Building negative keyword lists requires consistent weekly attention. Every Friday, open your Google Ads account and inspect the Search Terms report.
+
+Identify any irrelevant search query triggering an ad impression or click. Add the unwanted word as an account-level negative keyword. Within 30 days, your search term quality score increases and your cost per booked appointment falls.
+
+Growth Lift Studio engineers high-intent Google Ads campaigns with custom negative keyword libraries for US home improvement contractors. [Book a free lead follow-up audit](/contact) and our team will review your search terms, negative lists, and landing pages.
+    `,
+  },
+  {
     slug: "why-remodeling-ad-leads-dont-become-appointments",
     title: "Why Remodeling Ad Leads Don't Become Appointments",
     metaDescription: "Your ads bring form fills but few booked estimates. Here are five fixes for response time, offers, forms, scheduling and reminders.",
