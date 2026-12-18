@@ -1,525 +1,529 @@
-import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "motion/react";
-import { X, Check, ArrowRight, ArrowLeft, Calendar } from "lucide-react";
-import { cn } from "../lib/utils";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useForm, ValidationError } from '@formspree/react';
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { ArrowLeft, Check, Loader2, X } from "lucide-react";
 
-interface SurveyModalProps {
-  isOpen: boolean;
-  onClose: () => void;
+/* ------------------------------------------------------------------ */
+/* Config                                                              */
+/* ------------------------------------------------------------------ */
+
+const FORMSPREE_URL = "https://formspree.io/f/mrerjnge";
+const CALENDAR_URL =
+  "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3WQLsy4iqUWW3mXx-POE-rP0_oq5fbsQd3BghhvJYwVYXvfPILrApICS1xwGIx5Ws_M_D5T8i8?gv=true";
+
+const TRADES = [
+  "Bathroom remodeling",
+  "Kitchen remodeling",
+  "Windows and doors",
+  "Roofing",
+  "HVAC or plumbing",
+  "Landscaping",
+  "Other home service",
+];
+
+const JOBS = [
+  "0–2 jobs a month",
+  "3–6 jobs a month",
+  "7–12 jobs a month",
+  "12+ jobs a month",
+];
+
+const CHALLENGES = [
+  "Not enough leads",
+  "Leads don't turn into jobs",
+  "Busy one month, empty the next",
+  "No time for marketing",
+];
+
+const ADS = [
+  "Yes, and it worked",
+  "Yes, but I wasted money",
+  "Never tried paid ads",
+  "Running ads now",
+];
+
+const BUDGETS = [
+  "Under $500 a month",
+  "$500–$1,500 a month",
+  "$1,500–$3,000 a month",
+  "$3,000+ a month",
+];
+
+const STEP_TITLES = [
+  "Where should we send your audit?",
+  "Tell us about the business",
+  "Where are you today?",
+  "Last one: ads and budget",
+];
+
+type FormData = {
+  name: string;
+  email: string;
+  phone: string;
+  business: string;
+  trade: string;
+  jobs: string;
+  challenge: string;
+  ads: string;
+  budget: string;
+};
+
+const EMPTY: FormData = {
+  name: "",
+  email: "",
+  phone: "",
+  business: "",
+  trade: "",
+  jobs: "",
+  challenge: "",
+  ads: "",
+  budget: "",
+};
+
+type Errors = Partial<Record<keyof FormData, string>>;
+
+/* ------------------------------------------------------------------ */
+/* Helpers                                                             */
+/* ------------------------------------------------------------------ */
+
+async function sendToFormspree(payload: Record<string, string>) {
+  try {
+    const res = await fetch(FORMSPREE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
-type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 'success';
+function validate(step: number, d: FormData): Errors {
+  const e: Errors = {};
+  if (step === 0) {
+    if (d.name.trim().length < 2) e.name = "Enter your full name.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email.trim()))
+      e.email = "Enter a valid email address.";
+    if (d.phone.replace(/\D/g, "").length < 10)
+      e.phone = "Enter a phone number with at least 10 digits.";
+  }
+  if (step === 1) {
+    if (d.business.trim().length < 2) e.business = "Enter your business name.";
+    if (!d.trade) e.trade = "Pick the trade that fits best.";
+  }
+  if (step === 2) {
+    if (!d.jobs) e.jobs = "Pick one.";
+    if (!d.challenge) e.challenge = "Pick one.";
+  }
+  if (step === 3) {
+    if (!d.ads) e.ads = "Pick one.";
+    if (!d.budget) e.budget = "Pick one.";
+  }
+  return e;
+}
 
-export default function SurveyModal({ isOpen, onClose }: SurveyModalProps) {
+/* ------------------------------------------------------------------ */
+/* Small UI pieces                                                     */
+/* ------------------------------------------------------------------ */
+
+function Field(props: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+  type?: string;
+  placeholder?: string;
+  autoComplete?: string;
+  inputMode?: "text" | "email" | "tel";
+}) {
+  const id = `survey-${props.label.replace(/\s+/g, "-").toLowerCase()}`;
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-[#c8dae8]">
+        {props.label}
+      </label>
+      <input
+        id={id}
+        type={props.type ?? "text"}
+        inputMode={props.inputMode}
+        autoComplete={props.autoComplete}
+        value={props.value}
+        placeholder={props.placeholder}
+        onChange={(e) => props.onChange(e.target.value)}
+        aria-invalid={!!props.error}
+        aria-describedby={props.error ? `${id}-err` : undefined}
+        className={`w-full rounded-xl border bg-[#0d1b2a] px-4 py-3 text-base text-white placeholder:text-[#5a7a95] outline-none transition-colors focus:border-[#00C2E0] focus:ring-2 focus:ring-[#00C2E0]/30 ${
+          props.error ? "border-red-400" : "border-[#1e3a50]"
+        }`}
+      />
+      {props.error && (
+        <p id={`${id}-err`} className="mt-1.5 text-sm text-red-300">
+          {props.error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Choice(props: {
+  legend: string;
+  options: string[];
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+  columns?: 1 | 2;
+}) {
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-semibold text-[#c8dae8]">{props.legend}</legend>
+      <div className={`grid gap-2 ${props.columns === 2 ? "sm:grid-cols-2" : "grid-cols-1"}`}>
+        {props.options.map((opt) => {
+          const selected = props.value === opt;
+          return (
+            <button
+              key={opt}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => props.onChange(opt)}
+              className={`flex min-h-[48px] items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00C2E0] ${
+                selected
+                  ? "border-[#00C2E0] bg-[#00C2E0]/10 text-white"
+                  : "border-[#1e3a50] bg-[#0d1b2a] text-[#c8dae8] hover:border-[#2d5a7a]"
+              }`}
+            >
+              <span>{opt}</span>
+              {selected && <Check className="h-4 w-4 shrink-0 text-[#00C2E0]" aria-hidden />}
+            </button>
+          );
+        })}
+      </div>
+      {props.error && <p className="mt-1.5 text-sm text-red-300">{props.error}</p>}
+    </fieldset>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Main component                                                      */
+/* ------------------------------------------------------------------ */
+
+type Props = {
+  isOpen: boolean;
+  onClose: () => void;
+};
+
+export default function SurveyModal({ isOpen, onClose }: Props) {
   const navigate = useNavigate();
-  const [step, setStep] = useState<Step>(1);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [contactData, setContactData] = useState({
-    name: "",
-    biz: "",
-    email: "",
-    phone: "",
+  const reduceMotion = useReducedMotion();
+
+  const [step, setStep] = useState(0);
+  const [data, setData] = useState<FormData>(EMPTY);
+  const [errors, setErrors] = useState<Errors>({});
+  const [sending, setSending] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [done, setDone] = useState(false);
+
+  const partialSent = useRef(false);
+  const sendingRef = useRef(false); // blocks double submits even before state updates
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  const set = useCallback(
+    (key: keyof FormData) => (value: string) => {
+      setData((d) => ({ ...d, [key]: value }));
+      setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
+    },
+    []
+  );
+
+  const handleClose = useCallback(() => {
+    onClose();
+    // Keep answers if they close by accident. Reset only after a finished submission.
+    if (done) {
+      setTimeout(() => {
+        setStep(0);
+        setData(EMPTY);
+        setDone(false);
+        partialSent.current = false;
+      }, 300);
+    }
+  }, [onClose, done]);
+
+  // Lock page scroll while open, and restore it on close or unmount.
+  useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen]);
+
+  // Escape closes the modal.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handleClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, handleClose]);
+
+  // Move focus to the first field on each step and scroll the card back to the top.
+  useEffect(() => {
+    if (!isOpen || done) return;
+    const t = setTimeout(() => {
+      bodyRef.current?.scrollTo({ top: 0 });
+      bodyRef.current?.querySelector<HTMLElement>("input, button[aria-pressed]")?.focus();
+    }, 50);
+    return () => clearTimeout(t);
+  }, [step, isOpen, done]);
+
+  const payload = (status: "partial" | "complete") => ({
+    _subject:
+      status === "complete"
+        ? `New audit request: ${data.business || data.name}`
+        : `Partial lead (step 1 only): ${data.name}`,
+    status,
+    name: data.name.trim(),
+    email: data.email.trim(),
+    phone: data.phone.trim(),
+    business: data.business.trim(),
+    trade: data.trade,
+    jobs_per_month: data.jobs,
+    biggest_challenge: data.challenge,
+    ran_ads_before: data.ads,
+    monthly_budget: data.budget,
+    _gotcha: "", // spam trap for Formspree
   });
 
-  const [state, handleSubmit] = useForm('mrerjnge');
-
-  const onFinalSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    handleSubmit({
-      ...answers,
-      ...contactData,
-      _subject: `Survey Submission: ${contactData.biz}`
-    });
-  };
-
-  const totalSteps = 8;
-  const progress = step === 'success' ? 100 : (Number(step) / totalSteps) * 100;
-
-  const selectOpt = (key: string, value: string) => {
-    setAnswers((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const [redirectCount, setRedirectCount] = useState(3);
-
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (step === 'success') {
-      if (redirectCount > 0) {
-        timer = setTimeout(() => {
-          setRedirectCount((prev) => prev - 1);
-        }, 1000);
-      } else {
-        handleGoToBooking();
-      }
+  const next = async () => {
+    const found = validate(step, data);
+    if (Object.keys(found).length) {
+      setErrors(found);
+      return;
     }
-    return () => clearTimeout(timer);
-  }, [step, redirectCount]);
 
-  const handleNext = () => {
-    if (step === 'success') return;
-    const currentStep = Number(step);
-    if (currentStep < totalSteps) {
-      setStep((currentStep + 1) as Step);
+    // Step 1 captured the contact details. Save the lead now so nothing is lost if they quit later.
+    if (step === 0 && !partialSent.current) {
+      partialSent.current = true;
+      void sendToFormspree(payload("partial"));
     }
-  };
 
-  const handleBack = () => {
-    if (step === 'success') return;
-    const currentStep = Number(step);
-    if (currentStep > 1) {
-      setStep((currentStep - 1) as Step);
+    if (step < 3) {
+      setStep(step + 1);
+      return;
     }
+
+    // Final step: submit.
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    setSending(true);
+    setSubmitError("");
+    const ok = await sendToFormspree(payload("complete"));
+    sendingRef.current = false;
+    setSending(false);
+    if (ok) setDone(true);
+    else
+      setSubmitError(
+        "We couldn't send that. Check your connection and try again. If it keeps failing, email binayak@growthliftstudio.in."
+      );
   };
 
-  useEffect(() => {
-    if (state.succeeded && step === 8) {
-      setStep('success');
-    }
-  }, [state.succeeded, step]);
-
-  const handleGoToBooking = () => {
-    onClose();
-    navigate("/contact");
-    // Reset survey state for next time - use a longer delay to ensure animation finishes
-    setTimeout(() => {
-      setStep(1);
-      setRedirectCount(3);
-    }, 1000);
+  const back = () => {
+    setErrors({});
+    setSubmitError("");
+    setStep((s) => Math.max(0, s - 1));
   };
 
-  const isNextDisabled = () => {
-    if (step === 'success') return false;
-    if (step === 8) return false;
-    if (step < 6) return !answers[`step${step}`];
-    if (step === 6) return !contactData.name || !contactData.biz;
-    if (step === 7) return !contactData.email || !contactData.phone;
-    return false;
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault(); // Enter key advances the step instead of reloading the page
+    void next();
   };
+
+  const fade = reduceMotion
+    ? { initial: false as const, animate: {}, exit: {} }
+    : {
+        initial: { opacity: 0, x: 16 },
+        animate: { opacity: 1, x: 0 },
+        exit: { opacity: 0, x: -16 },
+      };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="absolute inset-0 bg-brand-navy/80 backdrop-blur-sm"
-      />
-
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="relative w-full max-w-[560px] bg-[#111f30] rounded-2xl border border-[#1e3a50] overflow-hidden shadow-2xl flex flex-col"
-      >
-            <form onSubmit={onFinalSubmit} className="flex flex-col h-full">
-              {/* Header */}
-            <div className="bg-[#0d1b2a] px-8 py-5 border-bottom border-[#1e3a50] flex items-center justify-between">
-              <div className="font-sans font-bold text-sm text-brand-cyan tracking-tight">
-                Growth<span className="text-white">Lift</span> Studio
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-[#0D1B2A]/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          initial={reduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) handleClose();
+          }}
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Pipeline audit request"
+            className="flex max-h-[94dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-3xl border border-[#1e3a50] bg-[#111f30] shadow-2xl sm:rounded-3xl"
+            initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            transition={{ duration: 0.2 }}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-[#1e3a50] bg-[#0d1b2a] px-5 py-4">
+              <div>
+                <p className="text-sm font-bold text-white">Growth Lift Studio</p>
+                <p className="text-xs text-[#5a7a95]">
+                  {done ? "Request received" : `Question ${step + 1} of 4`}
+                </p>
               </div>
               <button
-                onClick={onClose}
-                className="w-8 h-8 rounded-full border border-[#1e3a50] text-[#5a7a95] flex items-center justify-center hover:border-brand-cyan hover:text-brand-cyan transition-all"
+                type="button"
+                onClick={handleClose}
+                aria-label="Close"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-[#c8dae8] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00C2E0]"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Progress */}
-            <div className="px-8 pt-6">
-              <div className="text-[11px] text-[#5a7a95] font-black uppercase tracking-widest mb-2">
-                {step === 'success' ? 'Submitted' : `Step ${step} of ${totalSteps}`}
-              </div>
-              <div className="h-[3px] bg-[#1e3a50] rounded-full overflow-hidden">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${progress}%` }}
-                  className="h-full bg-brand-cyan transition-all duration-500"
-                />
-              </div>
+            <div className="h-1 w-full bg-[#1e3a50]">
+              <div
+                className="h-full bg-[#00C2E0] transition-all duration-300"
+                style={{ width: done ? "100%" : `${((step + 1) / 4) * 100}%` }}
+              />
             </div>
 
             {/* Body */}
-            <div className="p-8 flex-grow">
-              <AnimatePresence mode="wait">
-                {step === 1 && (
-                  <motion.div
-                    key="step1"
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                  >
-                    <p className="font-sans text-xl font-bold text-white mb-2 leading-tight">What type of home service business do you run?</p>
-                    <p className="text-sm text-[#5a7a95] mb-6">Select the one that best describes your primary work.</p>
-                    <div className="grid grid-cols-2 gap-3 mb-8">
-                      {[
-                        { label: 'Bathroom Remodeling', icon: '🛁' },
-                        { label: 'Kitchen Remodeling', icon: '🍳' },
-                        { label: 'Window / Door Replacement', icon: '🪟' },
-                        { label: 'Roofing', icon: '🏠' },
-                        { label: 'HVAC / Plumbing', icon: '🔧' },
-                        { label: 'Other Home Service', icon: '🏗️' }
-                      ].map((opt) => (
-                        <button
-                          key={opt.label}
-                          onClick={() => selectOpt('step1', opt.label)}
-                          className={cn(
-                            "flex items-center gap-3 p-3 rounded-xl border transition-all text-left group",
-                            answers.step1 === opt.label 
-                              ? "bg-brand-cyan/10 border-brand-cyan text-brand-cyan" 
-                              : "border-[#1e3a50] text-[#c8dae8] hover:bg-brand-cyan/5 hover:border-brand-cyan/30"
-                          )}
-                        >
-                          <span className={cn(
-                            "h-8 w-8 rounded-lg flex items-center justify-center shrink-0 transition-colors",
-                            answers.step1 === opt.label ? "bg-brand-cyan/20" : "bg-[#1e3a50]"
-                          )}>{opt.icon}</span>
-                          <span className="text-[13px] font-medium leading-tight">{opt.label}</span>
-                        </button>
-                      ))}
+            <div ref={bodyRef} className="overflow-y-auto px-5 py-6 sm:px-7">
+              {done ? (
+                <div>
+                  <div className="mb-4 flex items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#00C2E0]/15">
+                      <Check className="h-5 w-5 text-[#00C2E0]" aria-hidden />
+                    </span>
+                    <div>
+                      <h2 className="text-xl font-extrabold text-white">You're in. Pick a time.</h2>
+                      <p className="text-sm text-[#c8dae8]">
+                        Binayak will review your answers before the call.
+                      </p>
                     </div>
-                  </motion.div>
-                )}
-
-                {step === 2 && (
-                  <motion.div
-                    key="step2"
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                  >
-                    <p className="font-sans text-xl font-bold text-white mb-2 leading-tight">How many jobs are you booking per month right now?</p>
-                    <p className="text-sm text-[#5a7a95] mb-6">Be honest — this helps us understand your current pipeline.</p>
-                    <div className="grid grid-cols-1 gap-3 mb-8">
-                      {[
-                        { label: '0–2 jobs/month', sub: 'just getting started or very inconsistent', icon: '📉' },
-                        { label: '3–6 jobs/month', sub: 'some traction but gaps in the calendar', icon: '📊' },
-                        { label: '7–12 jobs/month', sub: 'decent volume, want to scale', icon: '📈' },
-                        { label: '12+ jobs/month', sub: 'scaling and need better quality leads', icon: '🚀' }
-                      ].map((opt) => (
-                        <button
-                          key={opt.label}
-                          onClick={() => selectOpt('step2', opt.label)}
-                          className={cn(
-                            "flex items-center gap-4 p-4 rounded-xl border transition-all text-left",
-                            answers.step2 === opt.label 
-                              ? "bg-brand-cyan/10 border-brand-cyan text-brand-cyan" 
-                              : "border-[#1e3a50] text-[#c8dae8] hover:bg-brand-cyan/5 hover:border-brand-cyan/30"
-                          )}
-                        >
-                          <span className={cn(
-                            "h-10 w-10 rounded-lg flex items-center justify-center shrink-0 transition-colors",
-                            answers.step2 === opt.label ? "bg-brand-cyan/20" : "bg-[#1e3a50]"
-                          )}>{opt.icon}</span>
-                          <div>
-                            <span className="text-[13px] font-bold block mb-0.5">{opt.label}</span>
-                            <span className={cn("text-[11px] font-medium opacity-60", answers.step2 === opt.label ? "text-brand-cyan" : "text-[#5a7a95]")}>{opt.sub}</span>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-
-                {step === 3 && (
-                  <motion.div
-                    key="step3"
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                  >
-                    <p className="font-sans text-xl font-bold text-white mb-2 leading-tight">What's your biggest challenge right now?</p>
-                    <p className="text-sm text-[#5a7a95] mb-6">Pick the one that feels most true today.</p>
-                    <div className="grid grid-cols-1 gap-3 mb-8">
-                      {[
-                        { label: 'Not enough leads coming in', icon: '🎯' },
-                        { label: "Leads come in but don't convert", icon: '📞' },
-                        { label: 'Inconsistent — feast or famine', icon: '🔄' },
-                        { label: 'No time to manage marketing', icon: '⏱️' }
-                      ].map((opt) => (
-                        <button
-                          key={opt.label}
-                          onClick={() => selectOpt('step3', opt.label)}
-                          className={cn(
-                            "flex items-center gap-4 p-4 rounded-xl border transition-all text-left",
-                            answers.step3 === opt.label 
-                              ? "bg-brand-cyan/10 border-brand-cyan text-brand-cyan" 
-                              : "border-[#1e3a50] text-[#c8dae8] hover:bg-brand-cyan/5 hover:border-brand-cyan/30"
-                          )}
-                        >
-                          <span className={cn(
-                            "h-10 w-10 rounded-lg flex items-center justify-center shrink-0 transition-colors",
-                            answers.step3 === opt.label ? "bg-brand-cyan/20" : "bg-[#1e3a50]"
-                          )}>{opt.icon}</span>
-                          <span className="text-[13px] font-bold">{opt.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-
-                {step === 4 && (
-                  <motion.div
-                    key="step4"
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                  >
-                    <p className="font-sans text-xl font-bold text-white mb-2 leading-tight">Have you run paid ads before?</p>
-                    <p className="text-sm text-[#5a7a95] mb-6">Facebook Ads, Google Ads, or any other paid platform.</p>
-                    <div className="grid grid-cols-1 gap-3 mb-8">
-                      {[
-                        { label: 'Yes — and it worked', icon: '✅' },
-                        { label: 'Yes — but wasted money', icon: '💸' },
-                        { label: 'No — never tried paid ads', icon: '🆕' },
-                        { label: 'Currently running ads', icon: '▶️' }
-                      ].map((opt) => (
-                        <button
-                          key={opt.label}
-                          onClick={() => selectOpt('step4', opt.label)}
-                          className={cn(
-                            "flex items-center gap-4 p-4 rounded-xl border transition-all text-left",
-                            answers.step4 === opt.label 
-                              ? "bg-brand-cyan/10 border-brand-cyan text-brand-cyan" 
-                              : "border-[#1e3a50] text-[#c8dae8] hover:bg-brand-cyan/5 hover:border-brand-cyan/30"
-                          )}
-                        >
-                          <span className={cn(
-                            "h-10 w-10 rounded-lg flex items-center justify-center shrink-0 transition-colors",
-                            answers.step4 === opt.label ? "bg-brand-cyan/20" : "bg-[#1e3a50]"
-                          )}>{opt.icon}</span>
-                          <span className="text-[13px] font-bold">{opt.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-
-                {step === 5 && (
-                  <motion.div
-                    key="step5"
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                  >
-                    <p className="font-sans text-xl font-bold text-white mb-2 leading-tight">What's your monthly marketing budget?</p>
-                    <p className="text-sm text-[#5a7a95] mb-6">This helps us know if we're a fit before wasting either of our time.</p>
-                    <div className="grid grid-cols-1 gap-3 mb-8">
-                      {[
-                        { label: 'Under $500/mo' },
-                        { label: '$500–$1,500/mo' },
-                        { label: '$1,500–$3,000/mo' },
-                        { label: '$3,000+/mo — ready to scale aggressively' }
-                      ].map((opt) => (
-                        <button
-                          key={opt.label}
-                          onClick={() => selectOpt('step5', opt.label)}
-                          className={cn(
-                            "flex items-center gap-4 p-4 rounded-xl border transition-all text-left",
-                            answers.step5 === opt.label 
-                              ? "bg-brand-cyan/10 border-brand-cyan text-brand-cyan" 
-                              : "border-[#1e3a50] text-[#c8dae8] hover:bg-brand-cyan/5 hover:border-brand-cyan/30"
-                          )}
-                        >
-                          <span className={cn(
-                            "h-10 w-10 rounded-lg flex items-center justify-center shrink-0 transition-colors font-bold text-sm",
-                            answers.step5 === opt.label ? "bg-brand-cyan/20" : "bg-[#1e3a50]"
-                          )}>💰</span>
-                          <span className="text-[13px] font-bold">{opt.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-
-                {step === 6 && (
-                  <motion.div
-                    key="step6"
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                  >
-                    <p className="font-sans text-xl font-bold text-white mb-2 leading-tight">Who are we speaking with?</p>
-                    <p className="text-sm text-[#5a7a95] mb-8">Enter your name and business name to continue.</p>
-                    
-                    <div className="space-y-4">
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-[#5a7a95]">Full Name</label>
-                        <input 
-                          type="text" 
-                          name="name"
-                          required
-                          placeholder="e.g. Mike Thompson"
-                          value={contactData.name}
-                          onChange={(e) => setContactData({...contactData, name: e.target.value})}
-                          className="w-full bg-[#0d1b2a] border border-[#1e3a50] rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-brand-cyan transition-colors"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-[#5a7a95]">Business Name</label>
-                        <input 
-                          type="text" 
-                          name="business"
-                          required
-                          placeholder="e.g. Thompson Remodeling"
-                          value={contactData.biz}
-                          onChange={(e) => setContactData({...contactData, biz: e.target.value})}
-                          className="w-full bg-[#0d1b2a] border border-[#1e3a50] rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-brand-cyan transition-colors"
-                        />
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-
-                {step === 7 && (
-                  <motion.div
-                    key="step7"
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                  >
-                    <p className="font-sans text-xl font-bold text-white mb-2 leading-tight">Where should we send your audit?</p>
-                    <p className="text-sm text-[#5a7a95] mb-8">Enter your contact details so we can reach out with the results.</p>
-                    
-                    <div className="space-y-4">
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-[#5a7a95]">Work Email</label>
-                        <input 
-                          type="email" 
-                          name="email"
-                          required
-                          placeholder="you@biz.com"
-                          value={contactData.email}
-                          onChange={(e) => setContactData({...contactData, email: e.target.value})}
-                          className="w-full bg-[#0d1b2a] border border-[#1e3a50] rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-brand-cyan transition-colors"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-[#5a7a95]">Phone Number</label>
-                        <input 
-                          type="tel" 
-                          name="phone"
-                          required
-                          placeholder="+1 (555) 000-0000"
-                          value={contactData.phone}
-                          onChange={(e) => setContactData({...contactData, phone: e.target.value})}
-                          className="w-full bg-[#0d1b2a] border border-[#1e3a50] rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-brand-cyan transition-colors"
-                        />
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-
-                {step === 8 && (
-                  <motion.div
-                    key="step8"
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                  >
-                    <p className="font-sans text-xl font-bold text-white mb-2 leading-tight">Review your information</p>
-                    <p className="text-sm text-[#5a7a95] mb-6">Please confirm everything is correct before submitting.</p>
-                    
-                    <div className="bg-[#0d1b2a] border border-[#1e3a50] rounded-2xl p-6 text-left space-y-3 overflow-y-auto max-h-[300px]">
-                      {[
-                        { label: 'Name', value: contactData.name },
-                        { label: 'Business', value: contactData.biz },
-                        { label: 'Email', value: contactData.email },
-                        { label: 'Phone', value: contactData.phone },
-                        { label: 'Industry', value: answers.step1 },
-                        { label: 'Goal', value: answers.step2 },
-                        { label: 'Status', value: answers.step3 },
-                        { label: 'Ads', value: answers.step4 },
-                        { label: 'Budget', value: answers.step5 },
-                      ].map((item) => (
-                        <div key={item.label} className="flex justify-between items-start gap-4 pb-3 border-b border-[#1e3a50]/50 last:border-0 last:pb-0">
-                          <span className="text-[11px] font-black text-[#5a7a95] uppercase tracking-wider">{item.label}</span>
-                          <span className="text-[13px] font-bold text-[#c8dae8] text-right">{item.value || '—'}</span>
-                        </div>
-                      ))}
-                    </div>
-                    {state.errors && (
-                      <div className="mt-4 p-4 rounded-xl bg-red-500/10 border border-red-500/50 text-red-500 text-xs font-bold text-center">
-                        Submission failed. Please check your information and try again.
-                      </div>
-                    )}
-                  </motion.div>
-                )}
-
-                {step === 'success' && (
-                  <motion.div
-                    key="success"
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="text-center py-12"
-                  >
-                    <div className="w-20 h-20 rounded-full bg-brand-cyan/10 border-2 border-brand-cyan flex items-center justify-center mx-auto mb-8 relative">
-                       <motion.div 
-                         className="absolute inset-0 rounded-full bg-brand-cyan/20"
-                         animate={{ scale: [1, 1.2, 1] }}
-                         transition={{ duration: 2, repeat: Infinity }}
-                       />
-                      <Check className="h-10 w-10 text-brand-cyan relative z-10" />
-                    </div>
-                    <p className="font-sans text-3xl font-black text-white mb-4 italic">Submission Successful!</p>
-                    <p className="text-[#5a7a95] text-lg leading-relaxed mb-12 max-w-[400px] mx-auto">
-                      Your audit data has been received. Let's find you a time to review the results.
-                    </p>
-
-                    <div className="flex flex-col items-center gap-3">
-                       <span className="text-xs font-black uppercase tracking-widest text-brand-cyan">Redirecting in {redirectCount}s</span>
-                       <div className="w-48 h-[2px] bg-[#1e3a50] rounded-full overflow-hidden">
-                          <motion.div 
-                            className="h-full bg-brand-cyan"
-                            initial={{ width: "100%" }}
-                            animate={{ width: "0%" }}
-                            transition={{ duration: redirectCount, ease: "linear" }}
-                          />
-                       </div>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {/* Actions */}
-            <div className="bg-[#0d1b2a]/50 p-8 pt-0 border-t border-[#1e3a50]/20">
-              <div className="flex items-center justify-between mt-8">
-                {step !== 'success' && (
-                  <>
-                    <button
-                      onClick={handleBack}
-                      disabled={step === 1}
-                      className="px-6 py-3 rounded-xl border border-[#1e3a50] text-[#5a7a95] text-sm font-bold flex items-center gap-2 hover:border-[#5a7a95] hover:text-[#c8dae8] transition-all disabled:opacity-0"
-                    >
-                      <ArrowLeft className="h-4 w-4" /> Back
-                    </button>
-                    <button
-                      type={step === 8 ? 'submit' : 'button'}
-                      onClick={step === 8 ? undefined : handleNext}
-                      disabled={isNextDisabled() || (step === 8 && state.submitting)}
-                      className="px-8 py-3 rounded-xl bg-brand-cyan text-brand-navy text-sm font-black uppercase tracking-widest flex items-center gap-2 hover:bg-[#33ddff] transition-all disabled:opacity-20 disabled:grayscale"
-                    >
-                      {state.submitting ? 'Sending...' : (step === 8 ? 'Confirm & Submit' : (step === 7 ? 'See Summary' : 'Continue'))} <ArrowRight className="h-4 w-4" />
-                    </button>
-                  </>
-                )}
-                {step === 'success' && (
+                  </div>
+                  <div className="overflow-hidden rounded-2xl border border-[#1e3a50] bg-white">
+                    <iframe
+                      src={CALENDAR_URL}
+                      title="Book your Pipeline Audit"
+                      className="h-[560px] w-full border-0"
+                      loading="lazy"
+                    />
+                  </div>
                   <button
-                    onClick={handleGoToBooking}
-                    className="w-full py-4 rounded-xl bg-brand-cyan text-brand-navy text-sm font-black uppercase tracking-[0.2em] hover:bg-white transition-all flex items-center justify-center gap-3 group"
+                    type="button"
+                    onClick={() => {
+                      handleClose();
+                      navigate("/contact");
+                    }}
+                    className="mt-4 text-sm text-[#00C2E0] underline underline-offset-4 hover:text-white"
                   >
-                    Go to Booking Calendar
-                    <Calendar className="h-5 w-5 group-hover:scale-110 transition-transform" />
+                    Calendar not loading? Open the booking page
                   </button>
-                )}
-              </div>
+                </div>
+              ) : (
+                <form onSubmit={onSubmit} noValidate>
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div key={step} {...fade} transition={{ duration: 0.15 }}>
+                      <h2 className="mb-1 text-xl font-extrabold text-white sm:text-2xl">
+                        {STEP_TITLES[step]}
+                      </h2>
+                      {step === 0 && (
+                        <p className="mb-5 text-sm text-[#5a7a95]">
+                          Free 30-minute audit. We'll look at your market and where leads are leaking.
+                        </p>
+                      )}
+                      {step === 3 && (
+                        <p className="mb-5 text-sm text-[#5a7a95]">
+                          For context: $499 one-time setup, no monthly fees, first 5 appointments free, then 1.5% only
+                          when you close a job. Ad spend goes straight to Meta or Google.
+                        </p>
+                      )}
+                      {(step === 1 || step === 2) && <div className="mb-5" />}
+
+                      <div className="space-y-5">
+                        {step === 0 && (
+                          <>
+                            <Field label="Full name" value={data.name} onChange={set("name")} error={errors.name} placeholder="Mike Thompson" autoComplete="name" />
+                            <Field label="Work email" type="email" inputMode="email" value={data.email} onChange={set("email")} error={errors.email} placeholder="you@yourbusiness.com" autoComplete="email" />
+                            <Field label="Phone number" type="tel" inputMode="tel" value={data.phone} onChange={set("phone")} error={errors.phone} placeholder="(555) 000-0000" autoComplete="tel" />
+                          </>
+                        )}
+
+                        {step === 1 && (
+                          <>
+                            <Field label="Business name" value={data.business} onChange={set("business")} error={errors.business} placeholder="Thompson Remodeling" autoComplete="organization" />
+                            <Choice legend="What do you mainly do?" options={TRADES} value={data.trade} onChange={set("trade")} error={errors.trade} columns={2} />
+                          </>
+                        )}
+
+                        {step === 2 && (
+                          <>
+                            <Choice legend="How many jobs are you booking now?" options={JOBS} value={data.jobs} onChange={set("jobs")} error={errors.jobs} columns={2} />
+                            <Choice legend="What's your biggest problem?" options={CHALLENGES} value={data.challenge} onChange={set("challenge")} error={errors.challenge} />
+                          </>
+                        )}
+
+                        {step === 3 && (
+                          <>
+                            <Choice legend="Have you run paid ads before?" options={ADS} value={data.ads} onChange={set("ads")} error={errors.ads} columns={2} />
+                            <Choice legend="What could you put into ads each month?" options={BUDGETS} value={data.budget} onChange={set("budget")} error={errors.budget} columns={2} />
+                          </>
+                        )}
+                      </div>
+                    </motion.div>
+                  </AnimatePresence>
+
+                  {submitError && (
+                    <p role="alert" className="mt-5 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-3 text-sm text-red-200">
+                      {submitError}
+                    </p>
+                  )}
+
+                  <div className="mt-7 flex items-center gap-3">
+                    {step > 0 && (
+                      <button
+                        type="button"
+                        onClick={back}
+                        disabled={sending}
+                        className="flex h-12 items-center gap-2 rounded-xl border border-[#1e3a50] px-4 text-[15px] font-semibold text-[#c8dae8] transition-colors hover:border-[#2d5a7a] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00C2E0]"
+                      >
+                        <ArrowLeft className="h-4 w-4" aria-hidden />
+                        Back
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={sending}
+                      className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#00C2E0] px-5 text-[15px] font-extrabold text-[#0D1B2A] transition-colors hover:bg-[#33d0e8] disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    >
+                      {sending ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                          Sending
+                        </>
+                      ) : step < 3 ? (
+                        "Continue"
+                      ) : (
+                        "Send and pick a time"
+                      )}
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
-          </form>
+          </motion.div>
         </motion.div>
-    </div>
+      )}
+    </AnimatePresence>
   );
 }

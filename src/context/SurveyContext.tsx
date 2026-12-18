@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useCallback } from "react";
 import SurveyModal from "../components/SurveyModal";
-import { AnimatePresence } from "motion/react";
 
 interface SurveyContextType {
   openSurvey: () => void;
@@ -18,9 +17,7 @@ export function SurveyProvider({ children }: { children: React.ReactNode }) {
   return (
     <SurveyContext.Provider value={{ openSurvey, closeSurvey }}>
       {children}
-      <AnimatePresence>
-        {isOpen && <SurveyModal isOpen={isOpen} onClose={closeSurvey} />}
-      </AnimatePresence>
+      <SurveyModal isOpen={isOpen} onClose={closeSurvey} />
     </SurveyContext.Provider>
   );
 }
