@@ -1,0 +1,117 @@
+@import 'tailwindcss';
+
+/* Brand Tokens - Growth Lift Studio (Frosted Glass Design System) */
+@theme {
+  --color-brand-navy: #0D1B2A;
+  --color-brand-cyan: #00C2E0;
+  --color-brand-cyan-ink: #0A7A8E;
+  --color-brand-cloud: #EEF2F7;
+  --color-brand-dark: #0D1B2A;
+  --color-brand-surface: #FFFFFF;
+
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+
+  --shadow-elev-soft: 0 12px 36px -14px rgba(13, 27, 42, 0.08), 0 2px 6px -1px rgba(13, 27, 42, 0.03);
+  --shadow-elev-cyan: 0 18px 40px -14px rgba(2, 152, 209, 0.42);
+}
+
+:root {
+  font-family: var(--font-body);
+  line-height: 1.5;
+  font-weight: 400;
+  color-scheme: light;
+  color: #0D1B2A;
+  background-color: #EEF2F7;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+  color: #0D1B2A;
+  background:
+    radial-gradient(1100px 620px at 8% -5%, rgba(0, 194, 224, 0.14), transparent 58%),
+    radial-gradient(960px 640px at 94% 4%, rgba(167, 139, 250, 0.16), transparent 56%),
+    radial-gradient(900px 700px at 50% 100%, rgba(186, 230, 253, 0.28), transparent 60%),
+    linear-gradient(180deg, #E8EEF5 0%, #F2F0F8 52%, #F8FAFC 100%);
+  background-attachment: fixed;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+}
+
+/* Reusable frosted glass surface */
+@utility glass-surface {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 12px 36px -14px rgba(13, 27, 42, 0.08),
+    0 2px 6px -1px rgba(13, 27, 42, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+@utility hero-cyan-surface {
+  background: linear-gradient(135deg, #00C2E0 0%, #0298D1 52%, #1D6FD8 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 18px 40px -14px rgba(2, 152, 209, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+@utility glass-card {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 12px 36px -14px rgba(13, 27, 42, 0.08),
+    0 2px 6px -1px rgba(13, 27, 42, 0.03);
+}
+
+@utility elev-soft {
+  box-shadow: var(--shadow-elev-soft);
+}
+
+@utility elev-cyan {
+  box-shadow: var(--shadow-elev-cyan);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(13, 27, 42, 0.14);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(13, 27, 42, 0.25);
+}
