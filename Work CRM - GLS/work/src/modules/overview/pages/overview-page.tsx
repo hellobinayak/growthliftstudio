@@ -35,10 +35,8 @@ export const OverviewPage = () => {
   const [manualRefreshAt, setManualRefreshAt] = React.useState<Date>(() => new Date())
   const [isSpinning, setIsSpinning] = React.useState(false)
 
-  const { data, loading, isFetching, errors, sampleFlags, refetchAll, lastUpdated } =
+  const { data, loading, isFetching, errors, refetchAll, lastUpdated } =
     useOverviewData(range)
-
-  const anySample = sampleFlags.content || sampleFlags.leads || sampleFlags.tasks
 
   const handleRefresh = () => {
     setIsSpinning(true)
@@ -59,16 +57,6 @@ export const OverviewPage = () => {
           </h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-zinc-500">
             <span>{format(displayTimestamp, 'EEEE, MMM d')} · Growth Lift Studio</span>
-            <span
-              className={cn(
-                'rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1',
-                anySample
-                  ? 'bg-white/80 text-zinc-600 ring-zinc-200/80'
-                  : 'bg-emerald-50 text-emerald-700 ring-emerald-200/80',
-              )}
-            >
-              {anySample ? 'Sample data' : 'Live · Supabase'}
-            </span>
           </div>
         </div>
 

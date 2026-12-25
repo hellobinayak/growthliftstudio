@@ -255,16 +255,6 @@ export const TasksStudioPage = () => {
             </h1>
             <span className="hidden h-3.5 w-px bg-white/[0.1] sm:block" aria-hidden="true" />
             <span className="hidden text-[12px] text-[#64748B] sm:inline">Daily Operations</span>
-            <span
-              className={cn(
-                'rounded-full px-2.5 py-0.5 text-[10px] font-semibold ring-1',
-                isLiveSupabase
-                  ? 'bg-emerald-50 text-emerald-700 ring-emerald-200/80'
-                  : 'bg-zinc-100 text-zinc-600 ring-zinc-200/80',
-              )}
-            >
-              {isLiveSupabase ? 'Live · Supabase' : 'Local demo data'}
-            </span>
           </div>
 
           {!isLiveSupabase && (

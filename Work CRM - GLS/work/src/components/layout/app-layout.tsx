@@ -209,6 +209,12 @@ export const AppLayout = () => {
 
       {/* Main Content Area */}
       <main className="min-w-0 flex-1 pb-24 lg:pl-[256px] lg:pb-10">
+        <div className="pointer-events-none fixed top-3 right-4 z-40 hidden lg:block">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 shadow-xs ring-1 ring-emerald-200/80 backdrop-blur-md">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Live
+          </span>
+        </div>
         <Outlet />
       </main>
 

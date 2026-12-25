@@ -157,11 +157,6 @@ export const CrmStudioPage = () => {
             <span className="hidden text-[12px] text-zinc-500 sm:inline">
               Cold Calling, Lead Grid & Pipeline
             </span>
-            {isLiveSupabase && (
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
-                Live · Supabase
-              </span>
-            )}
           </div>
 
           <button

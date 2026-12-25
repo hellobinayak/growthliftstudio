@@ -240,9 +240,7 @@ export const KnowledgeHubPage = () => {
               ? 'Saving...'
               : saveStatus === 'failed'
                 ? 'Failed · local draft kept'
-                : isLiveSupabase
-                  ? 'Saved · Supabase'
-                  : 'Saved locally'}
+                : 'Saved'}
           </span>
         </div>
 

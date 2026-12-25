@@ -277,9 +277,16 @@ export const SettingsHubPage = () => {
             </span>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
+          <span
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold ring-1',
+              workspaceId && !fnUnavailable
+                ? 'bg-emerald-50 text-emerald-700 ring-emerald-200/70'
+                : 'bg-rose-50 text-rose-700 ring-rose-200/70',
+            )}
+          >
             <Shield className="h-3.5 w-3.5" />
-            RLS Enforced
+            {workspaceId && !fnUnavailable ? 'Connected' : 'Disconnected'}
           </span>
         </div>
 
