@@ -32,6 +32,36 @@ function generateSecurePassword(length = 16): string {
   return out
 }
 
+async function sendEmailViaResend(params: {
+  to: string
+  subject: string
+  html: string
+}): Promise<{ sent: boolean; reason?: string }> {
+  const apiKey = Deno.env.get('RESEND_API_KEY')
+  if (!apiKey) {
+    return { sent: false, reason: 'RESEND_API_KEY not configured in Edge Function Secrets.' }
+  }
+  const from = Deno.env.get('FROM_EMAIL') || 'WORK <onboarding@resend.dev>'
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from,
+      to: [params.to],
+      subject: params.subject,
+      html: params.html,
+    }),
+  })
+  if (!res.ok) {
+    const errText = await res.text()
+    return { sent: false, reason: `Email API error (${res.status}): ${errText}` }
+  }
+  return { sent: true }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS })
@@ -177,30 +207,58 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: wmErr.message }, 500)
       }
 
+      const emailResult = await sendEmailViaResend({
+        to: email,
+        subject: 'Your Growth Lift Studio CRM Login',
+        html: `
+          <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:16px;">
+            <h2 style="color:#0D1B2A;margin:0 0 12px;">Welcome to WORK (Growth Lift Studio)</h2>
+            <p style="color:#475569;font-size:14px;">Your workspace account has been created with the role <strong>${role}</strong>.</p>
+            <div style="background:#f8fafc;padding:14px;border-radius:12px;margin:16px 0;font-size:13px;color:#0D1B2A;">
+              <div><strong>Login URL:</strong> <a href="https://work.growthliftstudio.in">https://work.growthliftstudio.in</a></div>
+              <div style="margin-top:6px;"><strong>Email:</strong> ${email}</div>
+              <div style="margin-top:6px;"><strong>Temporary Password:</strong> <code>${generatedPassword}</code></div>
+            </div>
+            <p style="color:#64748b;font-size:12px;">You can change your password anytime using "Forgot password?" on the sign-in screen.</p>
+          </div>
+        `,
+      })
+
       return jsonResponse({
         ok: true,
         userId: newUserId,
         email,
         role,
         generatedPassword,
+        emailSent: emailResult.sent,
+        emailNote: emailResult.reason ?? null,
       })
     }
 
     if (action === 'reset_password') {
       const email = String(payload.email ?? '').trim().toLowerCase()
-      const redirectTo = String(payload.redirectTo ?? '').trim()
+      const redirectTo = String(payload.redirectTo ?? 'https://work.growthliftstudio.in/reset-password').trim()
       if (!email) return jsonResponse({ error: 'Email is required.' }, 400)
 
+      // 1. Trigger Supabase's built-in password reset email
+      const { error: mailErr } = await callerClient.auth.resetPasswordForEmail(email, {
+        redirectTo,
+      })
+
+      // 2. Also return a one-time recovery link for the admin to copy if needed
       const { data: linkData, error: linkErr } = await adminClient.auth.admin.generateLink({
         type: 'recovery',
         email,
         options: redirectTo ? { redirectTo } : undefined,
       })
 
-      if (linkErr) return jsonResponse({ error: linkErr.message }, 400)
+      if (linkErr && mailErr) {
+        return jsonResponse({ error: linkErr.message || mailErr.message }, 400)
+      }
 
       return jsonResponse({
         ok: true,
+        emailSent: !mailErr,
         resetLink: linkData?.properties?.action_link ?? null,
       })
     }
