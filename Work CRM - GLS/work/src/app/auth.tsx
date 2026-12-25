@@ -8,6 +8,9 @@ export const AuthContext = createContext({
   loading: true,
   error: null as string | null,
   login: (_email: string, _password: string) => Promise.resolve(undefined),
+  loginWithGoogle: () => Promise.resolve(undefined),
+  sendPasswordReset: (_email: string) =>
+    Promise.resolve({ ok: false, error: null as string | null }),
   signup: (_email: string, _password: string) => Promise.resolve(undefined),
   signout: () => Promise.resolve(undefined),
 })
@@ -20,7 +23,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    // Get session and user data on mount
     supabase.auth.getSession().then(({ data }) => {
       setUser(data.session?.user || null)
       setLoading(false)
@@ -28,7 +30,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setLoading(false)
     })
 
-    // Listen for auth changes
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -49,6 +50,32 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setError(null)
       setUser(data.user)
     }
+  }
+
+  const loginWithGoogle = async (): Promise<undefined> => {
+    setError(null)
+    const { error: authError } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/`,
+      },
+    })
+    if (authError) {
+      setError(authError.message)
+      throw authError
+    }
+  }
+
+  const sendPasswordReset = async (
+    email: string,
+  ): Promise<{ ok: boolean; error: string | null }> => {
+    const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    })
+    if (resetErr) {
+      return { ok: false, error: resetErr.message }
+    }
+    return { ok: true, error: null }
   }
 
   const signup = async (email: string, password: string): Promise<undefined> => {
@@ -74,11 +101,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }
 
   if (loading) {
-    return <div>Loading...</div>
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center">
+        <div className="glass-surface flex items-center gap-3 rounded-full px-5 py-3 text-[13px] font-semibold text-brand-navy">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-200 border-t-brand-navy" />
+          Loading WORK...
+        </div>
+      </div>
+    )
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, error, login, signup, signout }}>
+    <AuthContext.Provider
+      value={{ user, loading, error, login, loginWithGoogle, sendPasswordReset, signup, signout }}
+    >
       {children}
     </AuthContext.Provider>
   )

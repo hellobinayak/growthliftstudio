@@ -6,6 +6,7 @@ import { useAuth } from '@/app/auth'
 import { createInitialContentStudioState } from '@/data/content-studio-sample-data'
 import type {
   Channel,
+  ChecklistItem,
   ContentItem,
   ContentObjective,
   ContentPlatform,
@@ -16,6 +17,7 @@ import type {
   ContentStudioState,
   ContentType,
   ContentVersion,
+  FormatTemplate,
 } from '@/modules/content/types/content-studio'
 
 const STORAGE_KEY = 'work_gls_content_studio_v1'
@@ -88,6 +90,13 @@ function mapDbItem(r: Record<string, unknown>): ContentItem {
     tags: Array.isArray(r.tags) ? (r.tags as string[]) : [],
     parentContentId: r.parent_content_id ? String(r.parent_content_id) : null,
     draftBody: String(r.draft_body ?? ''),
+    formatTemplate: (r.format_template as FormatTemplate) ?? 'Long-Form',
+    hook: String(r.hook ?? ''),
+    shotList: String(r.shot_list ?? ''),
+    titleVariants: Array.isArray(r.title_variants) ? (r.title_variants as string[]) : [],
+    prePublishChecklist: Array.isArray(r.pre_publish_checklist)
+      ? (r.pre_publish_checklist as ChecklistItem[])
+      : undefined,
     createdBy: 'Binayak',
     createdAt: String(r.created_at ?? new Date().toISOString()),
     updatedAt: String(r.updated_at ?? new Date().toISOString()),
@@ -334,6 +343,15 @@ export function useContentStudio() {
         if (patch.dueDate !== undefined) dbPatch.due_date = patch.dueDate || null
         if (patch.draftBody !== undefined) dbPatch.draft_body = patch.draftBody
         if (patch.tags !== undefined) dbPatch.tags = patch.tags
+        const sampleItem = state.items[0]
+        const hasP4 = Boolean(sampleItem && sampleItem.formatTemplate !== undefined)
+        if (hasP4) {
+          if (patch.formatTemplate !== undefined) dbPatch.format_template = patch.formatTemplate
+          if (patch.hook !== undefined) dbPatch.hook = patch.hook
+          if (patch.shotList !== undefined) dbPatch.shot_list = patch.shotList
+          if (patch.titleVariants !== undefined) dbPatch.title_variants = patch.titleVariants
+          if (patch.prePublishChecklist !== undefined) dbPatch.pre_publish_checklist = patch.prePublishChecklist
+        }
 
         void supabase
           .from('content_items')

@@ -1,6 +1,16 @@
 import * as React from 'react'
-import { addDays, format, isBefore, isSameDay, parseISO, startOfDay } from 'date-fns'
 import {
+  addDays,
+  format,
+  isBefore,
+  isSameDay,
+  parseISO,
+  startOfDay,
+  startOfWeek,
+} from 'date-fns'
+import {
+  Calendar,
+  CalendarClock,
   CheckCircle2,
   Circle,
   Kanban,
@@ -23,6 +33,31 @@ import {
   type TaskStatus,
   type TasksTab,
 } from '@/modules/tasks/types/daily-ops'
+
+function parseNaturalDate(input: string): { cleanTitle: string; parsedDate: string | null } {
+  const lower = input.toLowerCase()
+  const now = startOfDay(new Date())
+  const inDays = lower.match(/\bin\s+(\d+)\s+days?\b/)
+  if (inDays) {
+    return {
+      cleanTitle: input.replace(inDays[0], '').trim(),
+      parsedDate: format(addDays(now, Number(inDays[1])), 'yyyy-MM-dd'),
+    }
+  }
+  if (/\btoday\b/.test(lower)) {
+    return {
+      cleanTitle: input.replace(/\btoday\b/i, '').trim(),
+      parsedDate: format(now, 'yyyy-MM-dd'),
+    }
+  }
+  if (/\btomorrow\b/.test(lower)) {
+    return {
+      cleanTitle: input.replace(/\btomorrow\b/i, '').trim(),
+      parsedDate: format(addDays(now, 1), 'yyyy-MM-dd'),
+    }
+  }
+  return { cleanTitle: input.trim(), parsedDate: null }
+}
 
 const TABS: Array<{ id: TasksTab; label: string }> = [
   { id: 'my-tasks', label: 'My Tasks' },
@@ -48,7 +83,7 @@ export const TasksStudioPage = () => {
   } = useTasksStore()
 
   const [activeTab, setActiveTab] = React.useState<TasksTab>('my-tasks')
-  const [teamView, setTeamView] = React.useState<'board' | 'table'>('board')
+  const [teamView, setTeamView] = React.useState<'board' | 'table' | 'week'>('board')
   const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null)
   const [search, setSearch] = React.useState('')
   const [projectFilter, setProjectFilter] = React.useState('all')
@@ -73,17 +108,28 @@ export const TasksStudioPage = () => {
   const selectedTask = state.tasks.find((t) => t.id === selectedTaskId) ?? null
   const today = startOfDay(new Date())
 
+  const nlPreview = React.useMemo(() => parseNaturalDate(quickTitle), [quickTitle])
+
   const handleQuickAdd = (e: React.FormEvent) => {
     e.preventDefault()
     if (!quickTitle.trim()) return
+    const finalTitle = nlPreview.cleanTitle || quickTitle.trim()
+    const finalDue = nlPreview.parsedDate ?? quickDue
     createTask({
-      title: quickTitle,
+      title: finalTitle,
       priority: quickPriority,
-      dueDate: quickDue,
+      dueDate: finalDue,
       assignee: isLiveSupabase ? 'Binayak' : 'Weel',
       projectId: projectFilter !== 'all' ? projectFilter : null,
     })
     setQuickTitle('')
+  }
+
+  const handleRescheduleAllOverdue = () => {
+    const todayStr = format(today, 'yyyy-MM-dd')
+    for (const t of groupedMyTasks.overdue) {
+      updateTask(t.id, { dueDate: todayStr })
+    }
   }
 
   const handleCreateProject = (e: React.FormEvent) => {
@@ -108,7 +154,9 @@ export const TasksStudioPage = () => {
     const overdue: OpsTask[] = []
     const dueToday: OpsTask[] = []
     const upcoming: OpsTask[] = []
+    const later: OpsTask[] = []
     const completed: OpsTask[] = []
+    const sevenDaysOut = addDays(today, 7)
 
     myTasks.forEach((t) => {
       if (t.status === 'done') {
@@ -118,10 +166,11 @@ export const TasksStudioPage = () => {
       const parsed = parseISO(t.dueDate)
       if (isBefore(parsed, today)) overdue.push(t)
       else if (isSameDay(parsed, today)) dueToday.push(t)
-      else upcoming.push(t)
+      else if (isBefore(parsed, sevenDaysOut)) upcoming.push(t)
+      else later.push(t)
     })
 
-    return { overdue, dueToday, upcoming, completed }
+    return { overdue, dueToday, upcoming, later, completed }
   }, [myTasks, today])
 
   const filteredTeam = React.useMemo(() => {
@@ -265,9 +314,14 @@ export const TasksStudioPage = () => {
               type="text"
               value={quickTitle}
               onChange={(e) => setQuickTitle(e.target.value)}
-              placeholder="Quick add a task..."
+              placeholder='Quick add a task (try "Call Mark tomorrow" or "in 3 days")...'
               className="min-w-[200px] flex-1 rounded border border-[#E5E7EB] bg-[#F7F8FA] px-3 py-1.5 text-[12px] text-[#0F172A] placeholder-[#94A3B8] focus:border-brand-cyan/60 focus:outline-none"
             />
+            {nlPreview.parsedDate && (
+              <span className="rounded-full bg-cyan-50 px-2.5 py-1 text-[10px] font-semibold text-brand-cyan-ink ring-1 ring-cyan-200">
+                Detected: {nlPreview.parsedDate}
+              </span>
+            )}
             <select
               value={quickPriority}
               onChange={(e) => setQuickPriority(e.target.value as TaskPriority)}
@@ -298,8 +352,20 @@ export const TasksStudioPage = () => {
         {activeTab === 'my-tasks' && (
           <div className="space-y-5">
             {groupedMyTasks.overdue.length > 0 && (
-              <Section title={`Overdue (${groupedMyTasks.overdue.length})`}>
-                <div className="divide-y divide-[#F1F5F9] rounded-md border border-[#F87171]/25 bg-[#FFFFFF]">
+              <Section
+                title={`Overdue (${groupedMyTasks.overdue.length})`}
+                rightAction={
+                  <button
+                    type="button"
+                    onClick={handleRescheduleAllOverdue}
+                    className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100"
+                  >
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    Reschedule all to Today
+                  </button>
+                }
+              >
+                <div className="divide-y divide-[#F1F5F9] rounded-2xl border border-[#F87171]/25 bg-[#FFFFFF]">
                   {groupedMyTasks.overdue.map(renderTaskRow)}
                 </div>
               </Section>
@@ -318,12 +384,20 @@ export const TasksStudioPage = () => {
             <Section title={`Upcoming (${groupedMyTasks.upcoming.length})`}>
               <div className="divide-y divide-[#F1F5F9] glass-surface rounded-[24px]">
                 {groupedMyTasks.upcoming.length === 0 ? (
-                  <p className="p-5 text-[12px] text-[#64748B]">No upcoming tasks.</p>
+                  <p className="p-5 text-[12px] text-[#64748B]">No upcoming tasks in the next 7 days.</p>
                 ) : (
                   groupedMyTasks.upcoming.map(renderTaskRow)
                 )}
               </div>
             </Section>
+
+            {groupedMyTasks.later.length > 0 && (
+              <Section title={`Later (${groupedMyTasks.later.length})`} defaultOpen={false}>
+                <div className="divide-y divide-[#F1F5F9] glass-surface rounded-[24px]">
+                  {groupedMyTasks.later.map(renderTaskRow)}
+                </div>
+              </Section>
+            )}
 
             <Section title={`Completed (${groupedMyTasks.completed.length})`} defaultOpen={false}>
               <div className="divide-y divide-[#F1F5F9] glass-surface rounded-[24px]">
@@ -401,10 +475,70 @@ export const TasksStudioPage = () => {
                   <List className="h-3.5 w-3.5" />
                   Table
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setTeamView('week')}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium',
+                    teamView === 'week' ? 'bg-brand-navy text-white' : 'text-[#64748B]',
+                  )}
+                >
+                  <Calendar className="h-3.5 w-3.5" />
+                  Week
+                </button>
               </div>
             </div>
 
-            {teamView === 'board' ? (
+            {teamView === 'week' ? (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-7">
+                {Array.from({ length: 7 }).map((_, i) => {
+                  const day = addDays(startOfWeek(today, { weekStartsOn: 1 }), i)
+                  const dayKey = format(day, 'yyyy-MM-dd')
+                  const dayTasks = filteredTeam.filter((t) => t.dueDate === dayKey)
+                  const isTodayCol = isSameDay(day, today)
+                  return (
+                    <div
+                      key={dayKey}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => {
+                        if (draggedId) {
+                          updateTask(draggedId, { dueDate: dayKey })
+                          setDraggedId(null)
+                        }
+                      }}
+                      className={cn(
+                        'glass-surface flex min-h-[260px] flex-col rounded-[20px] p-2.5',
+                        isTodayCol && 'ring-2 ring-brand-cyan/70',
+                      )}
+                    >
+                      <div className="mb-2 flex items-center justify-between px-1">
+                        <span className="text-[11px] font-bold text-brand-navy">
+                          {format(day, 'EEE d')}
+                        </span>
+                        <span className="text-[10px] text-zinc-400">{dayTasks.length}</span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {dayTasks.map((task) => (
+                          <button
+                            key={task.id}
+                            type="button"
+                            draggable
+                            onDragStart={() => setDraggedId(task.id)}
+                            onDragEnd={() => setDraggedId(null)}
+                            onClick={() => setSelectedTaskId(task.id)}
+                            className="w-full rounded-xl bg-white p-2 text-left text-[11px] font-medium text-brand-navy shadow-xs ring-1 ring-zinc-200/70 hover:ring-brand-cyan"
+                          >
+                            <span className={cn(task.status === 'done' && 'line-through text-zinc-400')}>
+                              {task.title}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : teamView === 'board' ? (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 {STATUS_COLUMNS.map((status) => {
                   const colTasks = filteredTeam.filter((t) => t.status === status)

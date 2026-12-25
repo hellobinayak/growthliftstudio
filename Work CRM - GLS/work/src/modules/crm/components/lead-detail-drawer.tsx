@@ -1,29 +1,53 @@
 import * as React from 'react'
-import { format, parseISO } from 'date-fns'
-import { Calendar, Mail, Phone, Plus, Trash2, X } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { format } from 'date-fns'
 import {
-  CRM_TEAM,
+  Calendar,
+  ExternalLink,
+  Mail,
+  MessageSquare,
+  Phone,
+  PhoneOff,
+  Trash2,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { RecordDrawer } from '@/components/ui/record-drawer'
+import {
+  CALL_OUTCOMES,
+  LEAD_QUALIFICATIONS,
   LEAD_STAGES,
   LEAD_STATUS_META,
+  LEAD_TEMPERATURES,
+  OUTCOME_META,
+  TEMP_META,
   type ActivityType,
+  type Appointment,
+  type CallOutcome,
   type CrmLead,
-  type CrmStoreState,
+  type LeadQualification,
   type LeadStatus,
+  type LeadTemperature,
+  type OutreachActivity,
 } from '@/modules/crm/types/crm'
+import { addDaysKey } from '@/modules/crm/lib/crm-utils'
 
 interface LeadDetailDrawerProps {
-  leadId: string | null
-  state: CrmStoreState
+  lead: CrmLead | null
+  activities: OutreachActivity[]
+  appointments: Appointment[]
   onClose: () => void
+  onPrev?: () => void
+  onNext?: () => void
+  hasPrev?: boolean
+  hasNext?: boolean
   onUpdate: (id: string, patch: Partial<Omit<CrmLead, 'id' | 'createdAt'>>) => void
-  onDelete: (id: string) => void
+  onSoftDelete: (id: string) => void
   onLogActivity: (input: {
     leadId: string
     type: ActivityType
     outcome: string
     notes: string
     nextFollowUp: string
+    createFollowUpTask?: boolean
   }) => void
   onBookAppointment: (input: {
     leadId: string
@@ -35,265 +59,418 @@ interface LeadDetailDrawerProps {
 }
 
 const ACTIVITY_TYPES: ActivityType[] = [
+  'Cold Call',
   'Instagram DM',
   'Facebook DM',
   'LinkedIn',
-  'Cold Call',
   'Email',
   'Follow-up',
   'Meeting',
 ]
 
 export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
-  leadId,
-  state,
+  lead,
+  activities,
+  appointments,
   onClose,
+  onPrev,
+  onNext,
+  hasPrev,
+  hasNext,
   onUpdate,
-  onDelete,
+  onSoftDelete,
   onLogActivity,
   onBookAppointment,
 }) => {
-  const lead = state.leads.find((l) => l.id === leadId) ?? null
   const [actType, setActType] = React.useState<ActivityType>('Cold Call')
-  const [outcome, setOutcome] = React.useState('Interested')
+  const [outcome, setOutcome] = React.useState('')
   const [notes, setNotes] = React.useState('')
-  const [nextFollowUp, setNextFollowUp] = React.useState('')
+  const [nextFollowUp, setNextFollowUp] = React.useState(() => addDaysKey(1))
   const [aptDate, setAptDate] = React.useState('')
   const [aptUrl, setAptUrl] = React.useState('')
+  const [aptNotes, setAptNotes] = React.useState('')
+  const [newTag, setNewTag] = React.useState('')
 
-  if (!lead) return null
+  const shareUrl = lead
+    ? `${window.location.origin}/crm?lead=${encodeURIComponent(lead.id)}`
+    : undefined
 
-  const activities = state.activities.filter((a) => a.leadId === lead.id)
-  const appointments = state.appointments.filter((a) => a.leadId === lead.id)
-
-  const handleLog = (e: React.FormEvent) => {
-    e.preventDefault()
-    onLogActivity({ leadId: lead.id, type: actType, outcome, notes, nextFollowUp })
-    setNotes('')
-    setNextFollowUp('')
-  }
-
-  const handleBook = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!aptDate) return
-    onBookAppointment({
-      leadId: lead.id,
-      scheduledAt: aptDate,
-      meetingUrl: aptUrl,
-      notes: `Meeting with ${lead.contactName || lead.businessName}`,
-      assignedTo: lead.assignedTo,
-    })
-    setAptDate('')
-    setAptUrl('')
-  }
+  // Build unified chronological timeline
+  const timeline = React.useMemo(() => {
+    const items: Array<{ id: string; when: string; kind: 'activity' | 'appointment'; title: string; detail: string; badge: string }> = []
+    for (const a of activities) {
+      items.push({
+        id: `a-${a.id}`,
+        when: a.occurredAt,
+        kind: 'activity',
+        title: `${a.type} · ${a.outcome}`,
+        detail: a.notes,
+        badge: a.performedBy,
+      })
+    }
+    for (const apt of appointments) {
+      items.push({
+        id: `apt-${apt.id}`,
+        when: apt.scheduledAt,
+        kind: 'appointment',
+        title: `Appointment · ${apt.status}`,
+        detail: [apt.notes, apt.meetingUrl].filter(Boolean).join(' — '),
+        badge: apt.assignedTo,
+      })
+    }
+    return items.sort((a, b) => (a.when < b.when ? 1 : -1))
+  }, [activities, appointments])
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#0F172A]/35" role="dialog" aria-modal="true" aria-label="Lead detail">
-      <div className="flex h-full w-full max-w-2xl flex-col border-l border-[#E5E7EB] bg-white/95 backdrop-blur-xl shadow-2xl">
-        <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] px-5 py-4">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className={cn('rounded border px-1.5 py-0.5 text-[10px] font-medium', LEAD_STATUS_META[lead.status].badge)}>
-                {lead.status}
-              </span>
-              <span className="text-[11px] text-[#64748B]">{lead.source} · {lead.niche}</span>
-            </div>
-            <h2 className="mt-1.5 truncate text-[17px] font-semibold text-[#0F172A]">
-              {lead.businessName}
-            </h2>
-            <p className="mt-0.5 text-[12px] text-[#475569]">
-              {lead.contactName} · {lead.country}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
+    <RecordDrawer
+      open={Boolean(lead)}
+      title={lead?.businessName ?? ''}
+      subtitle={lead ? `${lead.contactName || 'No contact'} · ${lead.niche || 'General'} · ${lead.country}` : undefined}
+      badge={
+        lead?.doNotCall ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+            <PhoneOff className="h-3 w-3" />
+            DNC
+          </span>
+        ) : lead ? (
+          <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1', TEMP_META[lead.temperature])}>
+            {lead.temperature}
+          </span>
+        ) : null
+      }
+      onClose={onClose}
+      onPrev={onPrev}
+      onNext={onNext}
+      hasPrev={hasPrev}
+      hasNext={hasNext}
+      shareUrl={shareUrl}
+      headerActions={
+        lead && (
+          <button
+            type="button"
+            onClick={() => {
+              onSoftDelete(lead.id)
+              onClose()
+            }}
+            title="Move to Trash"
+            aria-label="Move lead to trash"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-500 hover:bg-rose-50 hover:text-rose-600"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        )
+      }
+    >
+      {lead && (
+        <div className="space-y-5">
+          {/* Quick status / temp / qualification / DNC controls */}
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <select
+              aria-label="Stage"
+              value={lead.status}
+              onChange={(e) => onUpdate(lead.id, { status: e.target.value as LeadStatus })}
+              className={cn(
+                'rounded-xl border px-2.5 py-2 text-[11px] font-semibold',
+                LEAD_STATUS_META[lead.status].badge,
+              )}
+            >
+              {LEAD_STAGES.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Temperature"
+              value={lead.temperature}
+              onChange={(e) => onUpdate(lead.id, { temperature: e.target.value as LeadTemperature })}
+              className="rounded-xl border border-zinc-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-brand-navy"
+            >
+              {LEAD_TEMPERATURES.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Qualification"
+              value={lead.qualification}
+              onChange={(e) => onUpdate(lead.id, { qualification: e.target.value as LeadQualification })}
+              className="rounded-xl border border-zinc-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-brand-navy"
+            >
+              {LEAD_QUALIFICATIONS.map((q) => (
+                <option key={q} value={q}>{q}</option>
+              ))}
+            </select>
+
             <button
               type="button"
-              onClick={() => {
-                onDelete(lead.id)
-                onClose()
-              }}
-              aria-label="Delete lead"
-              className="rounded p-1.5 text-[#64748B] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+              onClick={() => onUpdate(lead.id, { doNotCall: !lead.doNotCall })}
+              className={cn(
+                'inline-flex items-center justify-center gap-1 rounded-xl px-2.5 py-2 text-[11px] font-semibold ring-1',
+                lead.doNotCall
+                  ? 'bg-rose-600 text-white ring-rose-600'
+                  : 'bg-white text-zinc-600 ring-zinc-200 hover:bg-rose-50 hover:text-rose-700',
+              )}
             >
-              <Trash2 className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close lead drawer"
-              className="rounded p-1.5 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
-            >
-              <X className="h-4 w-4" />
+              <PhoneOff className="h-3 w-3" />
+              {lead.doNotCall ? 'DNC On' : 'Mark DNC'}
             </button>
           </div>
-        </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
-          {/* Quick Contact Strip */}
-          <div className="flex flex-wrap gap-3 text-[12px] text-[#334155]">
-            {lead.email && (
-              <span className="inline-flex items-center gap-1.5 rounded border border-[#E5E7EB] bg-[#FFFFFF] px-2.5 py-1">
-                <Mail className="h-3.5 w-3.5 text-[#64748B]" />
-                {lead.email}
-              </span>
-            )}
-            {lead.phone && (
-              <span className="inline-flex items-center gap-1.5 rounded border border-[#E5E7EB] bg-[#FFFFFF] px-2.5 py-1 tabular-nums">
-                <Phone className="h-3.5 w-3.5 text-[#64748B]" />
-                {lead.phone}
-              </span>
-            )}
-          </div>
-
-          {/* Pipeline Controls */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div>
-              <label className="mb-1 block text-[10px] uppercase tracking-[0.04em] text-[#64748B]">Stage</label>
-              <select
-                value={lead.status}
-                onChange={(e) => onUpdate(lead.id, { status: e.target.value as LeadStatus })}
-                className="w-full rounded border border-[#E5E7EB] bg-[#FFFFFF] px-2 py-1.5 text-[12px] text-[#0F172A]"
-              >
-                {LEAD_STAGES.map((st) => (
-                  <option key={st} value={st}>{st}</option>
-                ))}
-              </select>
+          {/* Contact details */}
+          <section className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3.5 text-[12px]">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="flex items-center gap-2 text-zinc-700">
+                <Phone className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                {lead.doNotCall ? (
+                  <span className="text-rose-600 line-through">{lead.phone || '—'}</span>
+                ) : lead.phone ? (
+                  <a href={`tel:${lead.phone}`} className="font-semibold text-brand-navy hover:text-brand-cyan-ink">
+                    {lead.phone}
+                  </a>
+                ) : (
+                  <span className="text-zinc-400">No phone</span>
+                )}
+              </div>
+              <div className="flex items-center gap-2 text-zinc-700">
+                <Mail className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                {lead.email ? (
+                  <a href={`mailto:${lead.email}`} className="truncate hover:text-brand-cyan-ink">
+                    {lead.email}
+                  </a>
+                ) : (
+                  <span className="text-zinc-400">No email</span>
+                )}
+              </div>
+              {lead.website && (
+                <a
+                  href={lead.website.startsWith('http') ? lead.website : `https://${lead.website}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-brand-cyan-ink hover:underline"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  {lead.website}
+                </a>
+              )}
+              <div className="text-zinc-500">
+                Value: <strong className="text-brand-navy">${lead.dealValue.toLocaleString()}</strong> · Calls: <strong className="text-brand-navy">{lead.attemptCount}</strong>
+              </div>
             </div>
-            <div>
-              <label className="mb-1 block text-[10px] uppercase tracking-[0.04em] text-[#64748B]">Value ($/mo)</label>
+
+            {lead.phones.length > 0 && (
+              <div className="mt-2 border-t border-zinc-200/60 pt-2 text-[11px] text-zinc-500">
+                Alt phones: {lead.phones.map((p) => `${p.label}: ${p.value}`).join(' · ')}
+              </div>
+            )}
+
+            {/* Tags */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-zinc-200/60 pt-2.5">
+              {lead.tags.map((t) => (
+                <span
+                  key={t}
+                  className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700 ring-1 ring-zinc-200"
+                >
+                  {t}
+                  <button
+                    type="button"
+                    onClick={() => onUpdate(lead.id, { tags: lead.tags.filter((x) => x !== t) })}
+                    className="text-zinc-400 hover:text-rose-600"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
               <input
-                type="number"
-                value={lead.dealValue}
-                onChange={(e) => onUpdate(lead.id, { dealValue: Number(e.target.value) || 0 })}
-                className="w-full rounded border border-[#E5E7EB] bg-[#FFFFFF] px-2 py-1.5 text-[12px] text-[#0F172A] tabular-nums"
+                value={newTag}
+                onChange={(e) => setNewTag(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && newTag.trim()) {
+                    e.preventDefault()
+                    onUpdate(lead.id, {
+                      tags: Array.from(new Set([...lead.tags, newTag.trim()])),
+                    })
+                    setNewTag('')
+                  }
+                }}
+                placeholder="+ Add tag (Enter)"
+                className="w-28 rounded-full border border-dashed border-zinc-300 bg-white px-2.5 py-0.5 text-[10px] focus:border-brand-cyan focus:outline-none"
               />
             </div>
-            <div>
-              <label className="mb-1 block text-[10px] uppercase tracking-[0.04em] text-[#64748B]">Owner</label>
-              <select
-                value={lead.assignedTo}
-                onChange={(e) => onUpdate(lead.id, { assignedTo: e.target.value })}
-                className="w-full rounded border border-[#E5E7EB] bg-[#FFFFFF] px-2 py-1.5 text-[12px] text-[#0F172A]"
-              >
-                {CRM_TEAM.map((m) => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-[10px] uppercase tracking-[0.04em] text-[#64748B]">Next Follow-up</label>
-              <input
-                type="date"
-                value={lead.nextFollowUp}
-                onChange={(e) => onUpdate(lead.id, { nextFollowUp: e.target.value })}
-                className="w-full rounded border border-[#E5E7EB] bg-[#FFFFFF] px-2 py-1.5 text-[12px] text-[#0F172A] tabular-nums"
-              />
-            </div>
-          </div>
+          </section>
 
-          {/* Log Outreach Form */}
-          <form onSubmit={handleLog} className="space-y-3 glass-surface rounded-[24px] p-4">
-            <h3 className="text-[12px] font-semibold uppercase tracking-[0.05em] text-[#334155]">
+          {/* Quick 1-click Call Outcomes */}
+          {!lead.doNotCall && (
+            <section>
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.04em] text-zinc-500">
+                Quick Call Outcome
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {CALL_OUTCOMES.map((o: CallOutcome) => (
+                  <button
+                    key={o}
+                    type="button"
+                    onClick={() => {
+                      const days = OUTCOME_META[o].suggestFollowUpDays
+                      onLogActivity({
+                        leadId: lead.id,
+                        type: 'Cold Call',
+                        outcome: o,
+                        notes: notes.trim(),
+                        nextFollowUp: days !== null ? addDaysKey(days) : '',
+                        createFollowUpTask: days !== null,
+                      })
+                      setNotes('')
+                    }}
+                    className={cn(
+                      'rounded-full px-2.5 py-1 text-[10px] font-semibold transition-colors',
+                      OUTCOME_META[o].tone,
+                    )}
+                  >
+                    {o}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Custom Outreach Logger */}
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-3.5">
+            <h3 className="mb-2.5 flex items-center gap-1.5 text-[12px] font-bold text-brand-navy">
+              <MessageSquare className="h-3.5 w-3.5 text-brand-cyan-ink" />
               Log Outreach Activity
             </h3>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <select
-                value={actType}
-                onChange={(e) => setActType(e.target.value as ActivityType)}
-                className="rounded border border-[#E5E7EB] bg-[#F7F8FA] px-2 py-1.5 text-[12px] text-[#0F172A]"
-              >
-                {ACTIVITY_TYPES.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-              <input
-                type="text"
-                value={outcome}
-                onChange={(e) => setOutcome(e.target.value)}
-                placeholder="Outcome (Interested, Left VM)"
-                className="rounded border border-[#E5E7EB] bg-[#F7F8FA] px-2.5 py-1.5 text-[12px] text-[#0F172A]"
-              />
-              <input
-                type="date"
-                value={nextFollowUp}
-                onChange={(e) => setNextFollowUp(e.target.value)}
-                className="rounded border border-[#E5E7EB] bg-[#F7F8FA] px-2 py-1.5 text-[12px] text-[#0F172A] tabular-nums"
-              />
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={actType}
+                  onChange={(e) => setActType(e.target.value as ActivityType)}
+                  className="rounded-xl border border-zinc-200 px-2.5 py-1.5 text-[12px]"
+                >
+                  {ACTIVITY_TYPES.map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
+                <input
+                  value={outcome}
+                  onChange={(e) => setOutcome(e.target.value)}
+                  placeholder="Outcome (e.g. Left VM)"
+                  className="rounded-xl border border-zinc-200 px-2.5 py-1.5 text-[12px]"
+                />
+              </div>
+              <textarea
+                rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Quick summary note..."
-                className="flex-1 rounded border border-[#E5E7EB] bg-[#F7F8FA] px-3 py-1.5 text-[12px] text-[#0F172A]"
+                placeholder="Notes..."
+                className="w-full rounded-xl border border-zinc-200 px-2.5 py-1.5 text-[12px]"
               />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1 rounded bg-brand-navy px-3.5 py-1.5 text-[12px] font-semibold text-white shadow-sm hover:bg-brand-navy/90"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Log
-              </button>
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={nextFollowUp}
+                  onChange={(e) => setNextFollowUp(e.target.value)}
+                  className="rounded-xl border border-zinc-200 px-2.5 py-1.5 text-[12px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    onLogActivity({
+                      leadId: lead.id,
+                      type: actType,
+                      outcome: outcome.trim() || 'Logged',
+                      notes: notes.trim(),
+                      nextFollowUp,
+                      createFollowUpTask: Boolean(nextFollowUp),
+                    })
+                    setOutcome('')
+                    setNotes('')
+                  }}
+                  className="ml-auto rounded-full bg-brand-navy px-4 py-1.5 text-[11px] font-semibold text-white"
+                >
+                  Log Activity
+                </button>
+              </div>
             </div>
-          </form>
+          </section>
 
           {/* Book Appointment */}
-          <form onSubmit={handleBook} className="space-y-2.5 glass-surface rounded-[24px] p-4">
-            <h3 className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.05em] text-[#334155]">
-              <Calendar className="h-3.5 w-3.5 text-brand-cyan" />
-              Book Appointment ({appointments.length})
+          <section className="rounded-2xl border border-zinc-200/80 bg-white p-3.5">
+            <h3 className="mb-2.5 flex items-center gap-1.5 text-[12px] font-bold text-brand-navy">
+              <Calendar className="h-3.5 w-3.5 text-brand-cyan-ink" />
+              Book Appointment
             </h3>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <input
-                type="datetime-local"
-                value={aptDate}
-                onChange={(e) => setAptDate(e.target.value)}
-                className="rounded border border-[#E5E7EB] bg-[#F7F8FA] px-2 py-1.5 text-[12px] text-[#0F172A] tabular-nums"
-              />
-              <input
-                type="url"
-                value={aptUrl}
-                onChange={(e) => setAptUrl(e.target.value)}
-                placeholder="Meeting URL (optional)"
-                className="rounded border border-[#E5E7EB] bg-[#F7F8FA] px-2.5 py-1.5 text-[12px] text-[#0F172A]"
-              />
-              <button
-                type="submit"
-                className="rounded border border-brand-cyan/30 bg-brand-cyan/10 px-3 py-1.5 text-[12px] font-medium text-brand-cyan hover:bg-brand-cyan/15"
-              >
-                Schedule Call
-              </button>
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <input
+                  type="datetime-local"
+                  value={aptDate}
+                  onChange={(e) => setAptDate(e.target.value)}
+                  className="rounded-xl border border-zinc-200 px-2.5 py-1.5 text-[12px]"
+                />
+                <input
+                  value={aptUrl}
+                  onChange={(e) => setAptUrl(e.target.value)}
+                  placeholder="Meeting URL (Zoom/Meet)"
+                  className="rounded-xl border border-zinc-200 px-2.5 py-1.5 text-[12px]"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  value={aptNotes}
+                  onChange={(e) => setAptNotes(e.target.value)}
+                  placeholder="Appointment notes"
+                  className="flex-1 rounded-xl border border-zinc-200 px-2.5 py-1.5 text-[12px]"
+                />
+                <button
+                  type="button"
+                  disabled={!aptDate}
+                  onClick={() => {
+                    onBookAppointment({
+                      leadId: lead.id,
+                      scheduledAt: aptDate,
+                      meetingUrl: aptUrl,
+                      notes: aptNotes,
+                      assignedTo: lead.assignedTo,
+                    })
+                    setAptDate('')
+                    setAptUrl('')
+                    setAptNotes('')
+                  }}
+                  className="rounded-full bg-brand-navy px-4 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
+                >
+                  Book
+                </button>
+              </div>
             </div>
-          </form>
+          </section>
 
-          {/* Activity Timeline */}
-          <div>
-            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#475569]">
-              Outreach Timeline ({activities.length})
+          {/* Unified Timeline */}
+          <section>
+            <h3 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-zinc-500">
+              Full Timeline ({timeline.length})
             </h3>
-            <div className="divide-y divide-[#E5E7EB] glass-surface rounded-[24px]">
-              {activities.length === 0 ? (
-                <p className="p-4 text-[12px] text-[#64748B]">No outreach logged yet.</p>
-              ) : (
-                activities.map((a) => (
-                  <div key={a.id} className="px-4 py-3 text-[12px]">
+            {timeline.length === 0 ? (
+              <p className="rounded-2xl bg-zinc-50 p-4 text-center text-[12px] text-zinc-400">
+                No activities or appointments logged yet.
+              </p>
+            ) : (
+              <div className="space-y-2 border-l-2 border-zinc-200 pl-3.5">
+                {timeline.map((item) => (
+                  <div key={item.id} className="rounded-xl border border-zinc-100 bg-zinc-50/70 p-2.5 text-[12px]">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-[#0F172A]">
-                        {a.type} · <span className="text-brand-cyan">{a.outcome}</span>
-                      </span>
-                      <span className="text-[11px] text-[#64748B] tabular-nums">
-                        {format(parseISO(a.occurredAt), 'MMM d, HH:mm')}
+                      <span className="font-semibold text-brand-navy">{item.title}</span>
+                      <span className="text-[10px] text-zinc-400 tabular-nums">
+                        {format(new Date(item.when), 'MMM d, HH:mm')}
                       </span>
                     </div>
-                    {a.notes && <p className="mt-1 text-[#334155]">{a.notes}</p>}
+                    {item.detail && <p className="mt-1 text-zinc-600">{item.detail}</p>}
                   </div>
-                ))
-              )}
-            </div>
-          </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
-      </div>
-    </div>
+      )}
+    </RecordDrawer>
   )
 }

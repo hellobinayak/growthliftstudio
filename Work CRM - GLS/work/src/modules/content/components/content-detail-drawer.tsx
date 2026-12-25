@@ -16,6 +16,7 @@ import {
 import { cn } from '@/lib/utils'
 import {
   CONTENT_STAGES,
+  DEFAULT_YOUTUBE_CHECKLIST,
   STATUS_META,
   TEAM_MEMBERS,
   type ContentItem,
@@ -23,6 +24,7 @@ import {
   type ContentStatus,
   type ContentStudioState,
   type ContentType,
+  type FormatTemplate,
 } from '@/modules/content/types/content-studio'
 
 interface ContentDetailDrawerProps {
@@ -68,6 +70,12 @@ export const ContentDetailDrawer: React.FC<ContentDetailDrawerProps> = ({
   const [pubStatus, setPubStatus] = React.useState<'Scheduled' | 'Published'>('Scheduled')
   const [pubDate, setPubDate] = React.useState('')
   const [pubUrl, setPubUrl] = React.useState('')
+  const [newVariant, setNewVariant] = React.useState('')
+
+  const checklist = item?.prePublishChecklist?.length
+    ? item.prePublishChecklist
+    : DEFAULT_YOUTUBE_CHECKLIST
+  const titleVariants = item?.titleVariants ?? []
 
   React.useEffect(() => {
     if (item) {
@@ -109,6 +117,12 @@ export const ContentDetailDrawer: React.FC<ContentDetailDrawerProps> = ({
 
   const handlePublishSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    const incomplete = checklist.filter((c) => !c.done).length
+    if (pubStatus === 'Scheduled' && incomplete > 0) {
+      setSavedMsg(`Complete all ${checklist.length} pre-publish checklist items before scheduling (${incomplete} left).`)
+      window.setTimeout(() => setSavedMsg(null), 3500)
+      return
+    }
     onRecordPublication({
       contentId: item.id,
       channelId: item.primaryChannelId,
@@ -303,6 +317,149 @@ export const ContentDetailDrawer: React.FC<ContentDetailDrawerProps> = ({
                     readOnly
                     value={item.objective}
                     className="w-full rounded border border-[#E5E7EB] bg-[#F7F8FA] px-2 py-1.5 text-[12px] text-[#475569]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[10px] font-medium uppercase tracking-[0.05em] text-[#64748B]">
+                  Title Variants (YouTube optimal ≤ 60 chars, max 100)
+                </label>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-1.5 text-[12px] ring-1 ring-zinc-200">
+                    <span className="truncate font-medium text-brand-navy">{item.title}</span>
+                    <span
+                      className={cn(
+                        'ml-2 shrink-0 text-[10px] font-semibold tabular-nums',
+                        item.title.length > 100
+                          ? 'text-rose-600'
+                          : item.title.length > 60
+                            ? 'text-amber-600'
+                            : 'text-emerald-600',
+                      )}
+                    >
+                      {item.title.length}/60
+                    </span>
+                  </div>
+                  {titleVariants.map((v, i) => (
+                    <div
+                      key={`${v}-${i}`}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-1.5 text-[12px] ring-1 ring-zinc-200/80"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onUpdate(item.id, { title: v })}
+                        className="min-w-0 flex-1 truncate text-left hover:text-brand-cyan-ink"
+                        title="Click to make active title"
+                      >
+                        {v}
+                      </button>
+                      <span
+                        className={cn(
+                          'shrink-0 text-[10px] font-semibold tabular-nums',
+                          v.length > 100 ? 'text-rose-600' : v.length > 60 ? 'text-amber-600' : 'text-emerald-600',
+                        )}
+                      >
+                        {v.length}/60
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdate(item.id, {
+                            titleVariants: titleVariants.filter((_, idx) => idx !== i),
+                          })
+                        }
+                        className="text-zinc-400 hover:text-rose-600"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                  <div className="flex gap-2">
+                    <input
+                      value={newVariant}
+                      onChange={(e) => setNewVariant(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && newVariant.trim()) {
+                          e.preventDefault()
+                          onUpdate(item.id, {
+                            titleVariants: [...titleVariants, newVariant.trim()],
+                          })
+                          setNewVariant('')
+                        }
+                      }}
+                      placeholder="Add alternate title variant..."
+                      className="flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-[12px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newVariant.trim()) return
+                        onUpdate(item.id, {
+                          titleVariants: [...titleVariants, newVariant.trim()],
+                        })
+                        setNewVariant('')
+                      }}
+                      className="rounded-xl bg-zinc-100 px-3 py-1.5 text-[11px] font-semibold text-brand-navy hover:bg-zinc-200"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* YouTube Format Template + Hook + Shot List */}
+              <div className="space-y-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.04em] text-brand-navy">
+                    YouTube Production Card
+                  </span>
+                  <div className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-zinc-200">
+                    {(['Long-Form', 'Shorts'] as FormatTemplate[]).map((tpl) => (
+                      <button
+                        key={tpl}
+                        type="button"
+                        onClick={() => onUpdate(item.id, { formatTemplate: tpl })}
+                        className={cn(
+                          'rounded-full px-3 py-1 text-[10px] font-semibold transition-colors',
+                          (item.formatTemplate ?? 'Long-Form') === tpl
+                            ? 'bg-brand-navy text-white'
+                            : 'text-zinc-500 hover:text-brand-navy',
+                        )}
+                      >
+                        {tpl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.04em] text-zinc-500">
+                    Hook {(item.formatTemplate ?? 'Long-Form') === 'Shorts' ? '(First 2–3 seconds)' : '(First 15 seconds)'}
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={item.hook ?? ''}
+                    onChange={(e) => onUpdate(item.id, { hook: e.target.value })}
+                    placeholder={
+                      (item.formatTemplate ?? 'Long-Form') === 'Shorts'
+                        ? 'Bold pattern-interrupt opening line...'
+                        : 'What problem/result hooks the viewer in the first 15 seconds?'
+                    }
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[12px] text-brand-navy focus:border-brand-cyan focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.04em] text-zinc-500">
+                    Shot List / Visual Plan
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={item.shotList ?? ''}
+                    onChange={(e) => onUpdate(item.id, { shotList: e.target.value })}
+                    placeholder={'- A-roll talking head\n- Screen recording of ad account\n- B-roll / on-screen metric callout'}
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 font-mono text-[11.5px] text-brand-navy focus:border-brand-cyan focus:outline-none"
                   />
                 </div>
               </div>
@@ -526,6 +683,32 @@ export const ContentDetailDrawer: React.FC<ContentDetailDrawerProps> = ({
                     placeholder="https://youtube.com/watch?v=..."
                     className="w-full rounded border border-[#E5E7EB] bg-[#F7F8FA] px-3 py-1.5 text-[12px] text-[#0F172A] placeholder-[#94A3B8]"
                   />
+                </div>
+                <div className="rounded-2xl bg-zinc-50/90 p-3 ring-1 ring-zinc-200/70">
+                  <p className="mb-2 text-[11px] font-bold text-brand-navy">
+                    Pre-Publish Checklist ({checklist.filter((c) => c.done).length}/{checklist.length})
+                  </p>
+                  <div className="space-y-1.5">
+                    {checklist.map((c) => (
+                      <label
+                        key={c.id}
+                        className="flex cursor-pointer items-center gap-2 text-[12px] text-zinc-700"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={c.done}
+                          onChange={() =>
+                            onUpdate(item.id, {
+                              prePublishChecklist: checklist.map((x) =>
+                                x.id === c.id ? { ...x, done: !x.done } : x,
+                              ),
+                            })
+                          }
+                        />
+                        <span className={cn(c.done && 'text-zinc-400 line-through')}>{c.label}</span>
+                      </label>
+                    ))}
+                  </div>
                 </div>
                 <button
                   type="submit"

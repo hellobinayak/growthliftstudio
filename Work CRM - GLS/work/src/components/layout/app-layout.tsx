@@ -2,6 +2,7 @@ import * as React from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   BarChart3,
+  Bell,
   BookOpen,
   CheckSquare,
   FileText,
@@ -9,13 +10,17 @@ import {
   LogIn,
   MoreHorizontal,
   Plug,
+  Search,
   Settings,
   Users,
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/app/auth'
+import { LoginScreen } from '@/components/auth/LoginScreen'
 import { SignInModal } from '@/components/auth/SignInModal'
+import { CommandPalette } from '@/components/layout/command-palette'
+import { NotificationDrawer } from '@/components/layout/notification-drawer'
 
 interface NavItem {
   label: string
@@ -46,10 +51,29 @@ export const AppLayout = () => {
   const { user } = useAuth()
   const [moreOpen, setMoreOpen] = React.useState(false)
   const [authOpen, setAuthOpen] = React.useState(false)
+  const [paletteOpen, setPaletteOpen] = React.useState(false)
+  const [notifOpen, setNotifOpen] = React.useState(false)
+  const [unreadCount, setUnreadCount] = React.useState(0)
 
   React.useEffect(() => {
     setMoreOpen(false)
   }, [pathname])
+
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  // Hard auth gate: unauthenticated visitors see ONLY the sign-in screen.
+  if (!user) {
+    return <LoginScreen />
+  }
 
   const mobileMoreItems = [
     ...PRIMARY_NAV.filter((i) => !MOBILE_PRIMARY_PATHS.includes(i.to)),
@@ -66,7 +90,7 @@ export const AppLayout = () => {
       >
         <NavLink
           to="/"
-          className="mb-6 flex items-center gap-2.5 rounded-2xl px-2 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan/60"
+          className="mb-3 flex items-center gap-2.5 rounded-2xl px-2 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan/60"
         >
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy font-display text-[13px] font-extrabold tracking-tight text-white shadow-sm">
             W
@@ -80,6 +104,20 @@ export const AppLayout = () => {
             </p>
           </div>
         </NavLink>
+
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          className="mb-4 flex w-full items-center justify-between rounded-2xl border border-zinc-200/80 bg-white/80 px-3 py-2 text-[12px] text-zinc-500 transition-colors hover:bg-white hover:text-brand-navy"
+        >
+          <span className="flex items-center gap-2">
+            <Search className="h-3.5 w-3.5" />
+            Search...
+          </span>
+          <kbd className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
+            ⌘K
+          </kbd>
+        </button>
 
         <nav className="flex flex-1 flex-col gap-1">
           {PRIMARY_NAV.map((item) => {
@@ -111,6 +149,22 @@ export const AppLayout = () => {
         </nav>
 
         <div className="mt-auto space-y-1.5 border-t border-zinc-200/70 pt-3">
+          <button
+            type="button"
+            onClick={() => setNotifOpen(true)}
+            className="flex w-full items-center justify-between rounded-2xl px-3.5 py-2 text-[12px] font-semibold text-zinc-600 transition-colors hover:bg-white/80 hover:text-brand-navy"
+          >
+            <span className="flex items-center gap-2.5">
+              <Bell className="h-4 w-4 text-zinc-400" />
+              Notifications
+            </span>
+            {unreadCount > 0 && (
+              <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                {unreadCount}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => setAuthOpen(true)}
@@ -247,6 +301,12 @@ export const AppLayout = () => {
         </div>
       )}
       <SignInModal open={authOpen} onClose={() => setAuthOpen(false)} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <NotificationDrawer
+        open={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        onUnreadChange={setUnreadCount}
+      />
     </div>
   )
 }

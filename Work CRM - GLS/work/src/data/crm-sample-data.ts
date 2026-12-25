@@ -1,5 +1,5 @@
 import { addDays, format, subDays } from 'date-fns'
-import type { CrmStoreState } from '@/modules/crm/types/crm'
+import { DEFAULT_CALL_SCRIPTS, type CrmLead, type CrmStoreState } from '@/modules/crm/types/crm'
 
 const today = new Date()
 const d = (offset: number) =>
@@ -7,10 +7,45 @@ const d = (offset: number) =>
 const iso = (offset: number) =>
   (offset >= 0 ? addDays(today, offset) : subDays(today, Math.abs(offset))).toISOString()
 
+function lead(
+  partial: Omit<
+    CrmLead,
+    | 'companyName'
+    | 'phones'
+    | 'emails'
+    | 'temperature'
+    | 'qualification'
+    | 'priority'
+    | 'attemptCount'
+    | 'doNotCall'
+    | 'tags'
+    | 'customFields'
+    | 'lastContactAt'
+    | 'deletedAt'
+  > &
+    Partial<CrmLead>,
+): CrmLead {
+  return {
+    companyName: partial.businessName,
+    phones: [],
+    emails: [],
+    temperature: 'Warm',
+    qualification: 'Unqualified',
+    priority: 'Normal',
+    attemptCount: 0,
+    doNotCall: false,
+    tags: [],
+    customFields: {},
+    lastContactAt: null,
+    deletedAt: null,
+    ...partial,
+  }
+}
+
 export function createInitialCrmState(): CrmStoreState {
   return {
     leads: [
-      {
+      lead({
         id: 'ld-1',
         businessName: 'Summit Bath & Kitchen',
         contactName: 'Mark Reynolds',
@@ -21,13 +56,19 @@ export function createInitialCrmState(): CrmStoreState {
         phone: '+1 (512) 555-0142',
         source: 'Cold Call',
         status: 'Proposal',
+        temperature: 'Hot',
+        qualification: 'SQL',
+        priority: 'High',
+        attemptCount: 3,
+        tags: ['TX', 'bath'],
         dealValue: 4500,
-        assignedTo: 'Weel',
+        assignedTo: 'Binayak',
         nextFollowUp: d(0),
+        lastContactAt: iso(-1),
         createdAt: iso(-12),
         updatedAt: iso(-1),
-      },
-      {
+      }),
+      lead({
         id: 'ld-2',
         businessName: 'Harbor Roofing Pros',
         contactName: 'Elena Vance',
@@ -38,13 +79,18 @@ export function createInitialCrmState(): CrmStoreState {
         phone: '+1 (305) 555-0198',
         source: 'Instagram',
         status: 'Qualified',
+        temperature: 'Hot',
+        qualification: 'MQL',
+        attemptCount: 2,
+        tags: ['FL', 'roofing'],
         dealValue: 3500,
         assignedTo: 'Sam',
         nextFollowUp: d(1),
+        lastContactAt: iso(-3),
         createdAt: iso(-8),
         updatedAt: iso(-2),
-      },
-      {
+      }),
+      lead({
         id: 'ld-3',
         businessName: 'Crestline Exterior Design',
         contactName: 'David Park',
@@ -55,13 +101,17 @@ export function createInitialCrmState(): CrmStoreState {
         phone: '+1 (416) 555-0117',
         source: 'Website',
         status: 'Won',
+        temperature: 'Hot',
+        qualification: 'SQL',
+        attemptCount: 4,
         dealValue: 5000,
-        assignedTo: 'Weel',
+        assignedTo: 'Binayak',
         nextFollowUp: '',
+        lastContactAt: iso(-5),
         createdAt: iso(-20),
         updatedAt: iso(-4),
-      },
-      {
+      }),
+      lead({
         id: 'ld-4',
         businessName: 'Oakridge Custom Cabinets',
         contactName: 'Hannah Brooks',
@@ -72,13 +122,16 @@ export function createInitialCrmState(): CrmStoreState {
         phone: '+1 (615) 555-0164',
         source: 'Referral',
         status: 'Contacted',
+        temperature: 'Warm',
+        attemptCount: 1,
         dealValue: 3000,
         assignedTo: 'Alex',
         nextFollowUp: d(2),
+        lastContactAt: iso(-2),
         createdAt: iso(-5),
         updatedAt: iso(-1),
-      },
-      {
+      }),
+      lead({
         id: 'ld-5',
         businessName: 'Bluepeak Outdoor Living',
         contactName: 'Trevor Cole',
@@ -89,13 +142,15 @@ export function createInitialCrmState(): CrmStoreState {
         phone: '+1 (303) 555-0129',
         source: 'Facebook',
         status: 'New',
+        temperature: 'Warm',
+        attemptCount: 0,
         dealValue: 3200,
         assignedTo: 'Sam',
         nextFollowUp: d(0),
         createdAt: iso(-1),
         updatedAt: iso(-1),
-      },
-      {
+      }),
+      lead({
         id: 'ld-6',
         businessName: 'Northstar Basement Co',
         contactName: 'Claire Bennett',
@@ -106,13 +161,16 @@ export function createInitialCrmState(): CrmStoreState {
         phone: '+1 (612) 555-0183',
         source: 'LinkedIn',
         status: 'Contacted',
+        temperature: 'Warm',
+        attemptCount: 1,
         dealValue: 4000,
-        assignedTo: 'Weel',
+        assignedTo: 'Binayak',
         nextFollowUp: d(-1),
+        lastContactAt: iso(-4),
         createdAt: iso(-7),
         updatedAt: iso(-2),
-      },
-      {
+      }),
+      lead({
         id: 'ld-7',
         businessName: 'Ironwood Flooring Group',
         contactName: 'Josh Alvarez',
@@ -123,12 +181,15 @@ export function createInitialCrmState(): CrmStoreState {
         phone: '+1 (480) 555-0151',
         source: 'Cold Call',
         status: 'Lost',
+        temperature: 'Cold',
+        qualification: 'Disqualified',
+        attemptCount: 2,
         dealValue: 2500,
         assignedTo: 'Sam',
         nextFollowUp: '',
         createdAt: iso(-18),
         updatedAt: iso(-6),
-      },
+      }),
     ],
     activities: [
       {
@@ -138,7 +199,7 @@ export function createInitialCrmState(): CrmStoreState {
         direction: 'Outbound',
         outcome: 'Interested',
         notes: 'Walked through Google Ads audit. Sent $4,500/mo retainer proposal.',
-        performedBy: 'Weel',
+        performedBy: 'Binayak',
         occurredAt: iso(-1),
         nextFollowUp: d(0),
       },
@@ -171,7 +232,7 @@ export function createInitialCrmState(): CrmStoreState {
         direction: 'Outbound',
         outcome: 'No reply yet',
         notes: 'Sent permission-based intro message referencing their Minneapolis projects.',
-        performedBy: 'Weel',
+        performedBy: 'Binayak',
         occurredAt: iso(-4),
         nextFollowUp: d(-1),
       },
@@ -184,7 +245,7 @@ export function createInitialCrmState(): CrmStoreState {
         status: 'Scheduled',
         meetingUrl: 'https://meet.google.com/example-summit',
         notes: 'Proposal Q&A and onboarding timeline',
-        assignedTo: 'Weel',
+        assignedTo: 'Binayak',
       },
       {
         id: 'apt-2',
@@ -202,8 +263,10 @@ export function createInitialCrmState(): CrmStoreState {
         status: 'Completed',
         meetingUrl: 'https://meet.google.com/example-crestline',
         notes: 'Closed $5k/mo retainer — handoff complete',
-        assignedTo: 'Weel',
+        assignedTo: 'Binayak',
       },
     ],
+    callScripts: DEFAULT_CALL_SCRIPTS,
+    savedViews: [],
   }
 }

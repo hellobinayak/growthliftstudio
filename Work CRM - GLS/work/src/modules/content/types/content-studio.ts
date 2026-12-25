@@ -42,6 +42,14 @@ export interface ContentTag {
   color: string
 }
 
+export interface ChecklistItem {
+  id: string
+  label: string
+  done: boolean
+}
+
+export type FormatTemplate = 'Long-Form' | 'Shorts'
+
 export interface ContentItem {
   id: string
   title: string
@@ -56,10 +64,23 @@ export interface ContentItem {
   tags: string[]
   parentContentId: string | null
   draftBody: string
+  formatTemplate?: FormatTemplate
+  hook?: string
+  shotList?: string
+  titleVariants?: string[]
+  prePublishChecklist?: ChecklistItem[]
   createdBy: string
   createdAt: string
   updatedAt: string
 }
+
+export const DEFAULT_YOUTUBE_CHECKLIST: ChecklistItem[] = [
+  { id: 'c1', label: 'Hook (first 15s) finalized', done: false },
+  { id: 'c2', label: 'Thumbnail ready (A/B variant if possible)', done: false },
+  { id: 'c3', label: 'Captions / SRT proofread', done: false },
+  { id: 'c4', label: 'Description, chapters & links added', done: false },
+  { id: 'c5', label: 'End screen / CTA wired', done: false },
+]
 
 export interface ContentStatusHistory {
   id: string

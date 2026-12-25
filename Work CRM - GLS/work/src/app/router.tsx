@@ -1,6 +1,7 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 
 import { AppLayout } from '@/components/layout/app-layout'
+import { ResetPasswordScreen } from '@/components/auth/ResetPasswordScreen'
 
 import { OverviewPage } from '@/modules/overview/pages/overview-page'
 import { ContentStudioPage } from '@/modules/content/pages/content-studio-page'
@@ -12,6 +13,10 @@ import { SettingsHubPage } from '@/modules/settings/pages/settings-hub-page'
 import { AnalyticsCenterPage } from '@/modules/analytics/pages/analytics-center-page'
 
 export const router = createBrowserRouter([
+  {
+    path: '/reset-password',
+    Component: ResetPasswordScreen,
+  },
   {
     path: '/',
     Component: AppLayout as unknown as React.ComponentType<{}>,

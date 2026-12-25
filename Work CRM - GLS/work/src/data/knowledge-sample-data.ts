@@ -1,19 +1,52 @@
 import { subDays } from 'date-fns'
-import type { KnowledgeStoreState } from '@/modules/knowledge/types/knowledge-hub'
+import type { KnowledgeNote, KnowledgeStoreState } from '@/modules/knowledge/types/knowledge-hub'
 
 const iso = (daysAgo: number) => subDays(new Date(), daysAgo).toISOString()
+
+function note(
+  partial: Omit<
+    KnowledgeNote,
+    | 'folder'
+    | 'sopOwner'
+    | 'reviewDate'
+    | 'isPinned'
+    | 'isFavorite'
+    | 'isDaily'
+    | 'dailyDate'
+    | 'archivedAt'
+    | 'deletedAt'
+  > &
+    Partial<KnowledgeNote>,
+): KnowledgeNote {
+  return {
+    folder: 'Inbox',
+    sopOwner: null,
+    reviewDate: null,
+    isPinned: false,
+    isFavorite: false,
+    isDaily: false,
+    dailyDate: null,
+    archivedAt: null,
+    deletedAt: null,
+    ...partial,
+  }
+}
 
 export function createInitialKnowledgeState(): KnowledgeStoreState {
   return {
     notes: [
-      {
+      note({
         id: 'kn-1',
         title: 'YouTube Video Publishing SOP',
         category: 'SOP',
+        folder: 'SOPs',
         visibility: 'Workspace',
         tags: ['YouTube', 'Publishing', 'Checklist'],
         linkedLabel: 'GrowthLift Studio (Channel)',
-        author: 'Weel',
+        author: 'Binayak',
+        sopOwner: 'Binayak',
+        isPinned: true,
+        isFavorite: true,
         lastVerifiedAt: iso(4),
         createdAt: iso(42),
         updatedAt: iso(4),
@@ -28,11 +61,12 @@ export function createInitialKnowledgeState(): KnowledgeStoreState {
 - Record final URL inside Content Studio -> Publishing tab.
 - Spawn 2-3 Shorts derivatives inside Repurposing.
 - Pin a question comment to spark early replies.`,
-      },
-      {
+      }),
+      note({
         id: 'kn-2',
         title: 'GrowthLift Studio Brand Voice Guide',
         category: 'Brand Voice',
+        folder: 'Content',
         visibility: 'Workspace',
         tags: ['Copywriting', 'Tone', 'Guidelines'],
         linkedLabel: null,
@@ -47,15 +81,17 @@ export function createInitialKnowledgeState(): KnowledgeStoreState {
 
 ## Audience Context
 Home improvement owners (kitchen, bath, roofing, exterior) who value straight answers and measurable booked estimates over marketing jargon.`,
-      },
-      {
+      }),
+      note({
         id: 'kn-3',
         title: 'Cold Call Permission-Based Opener',
         category: 'SOP',
+        folder: 'Sales',
         visibility: 'Workspace',
         tags: ['Outreach', 'Cold Call', 'Script'],
         linkedLabel: 'Cold Call Opener That Doesn’t Sound Scripted',
         author: 'Sam',
+        sopOwner: 'Binayak',
         lastVerifiedAt: iso(6),
         createdAt: iso(25),
         updatedAt: iso(6),
@@ -64,11 +100,12 @@ Home improvement owners (kitchen, bath, roofing, exterior) who value straight an
 
 ## If Yes
 "We work specifically with [niche] contractors in [city] fixing wasted Google Ads spend and turning missed clicks into booked estimates. Are you currently running any paid search or mostly referrals?"`,
-      },
-      {
+      }),
+      note({
         id: 'kn-4',
         title: 'Competitor Landing Page Teardown Notes',
         category: 'Research',
+        folder: 'Research',
         visibility: 'Workspace',
         tags: ['CRO', 'Google Ads', 'Home Improvement'],
         linkedLabel: 'Before/After Landing Page Teardown',
@@ -81,15 +118,16 @@ Home improvement owners (kitchen, bath, roofing, exterior) who value straight an
 - Real crew & truck photo (not generic stock remodel images).
 - Local zip code / neighborhood proof right below the headline.
 - 3-field estimate form (Name, Phone, Project Type) — no long essays.`,
-      },
-      {
+      }),
+      note({
         id: 'kn-5',
         title: 'Weekly Ops Review — Dec 2026',
         category: 'Meeting Note',
+        folder: 'Meetings',
         visibility: 'Workspace',
         tags: ['Weekly Review', 'Priorities'],
         linkedLabel: 'Work OS Internal Rollout',
-        author: 'Weel',
+        author: 'Binayak',
         lastVerifiedAt: iso(1),
         createdAt: iso(1),
         updatedAt: iso(1),
@@ -99,10 +137,10 @@ Home improvement owners (kitchen, bath, roofing, exterior) who value straight an
 - Connect Supabase staging credentials next week so live data flows into Overview.
 
 ## Action Items
-- [Weel] Finalize thumbnail test for Google Ads tutorial.
-- [Alex] Finish SEO guide outline from video transcript.
-- [Maya] Audit older SOP verification dates.`,
-      },
+- [ ] Finalize thumbnail test for Google Ads tutorial.
+- [ ] Finish SEO guide outline from video transcript.
+- [ ] Audit older SOP verification dates.`,
+      }),
     ],
   }
 }
