@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { ArrowLeft, CheckCircle2, Lock, Mail } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Lock, Mail } from 'lucide-react'
 import { useAuth } from '@/app/auth'
 
 const GoogleIcon = () => (
@@ -28,10 +28,12 @@ export const LoginScreen: React.FC = () => {
   const [mode, setMode] = React.useState<'signin' | 'forgot'>('signin')
   const [email, setEmail] = React.useState('')
   const [password, setPassword] = React.useState('')
+  const [showPassword, setShowPassword] = React.useState(false)
   const [submitting, setSubmitting] = React.useState(false)
   const [googleLoading, setGoogleLoading] = React.useState(false)
   const [localError, setLocalError] = React.useState<string | null>(null)
   const [resetSent, setResetSent] = React.useState(false)
+  const [signedInMsg, setSignedInMsg] = React.useState(false)
 
   const displayError = localError || error
 
@@ -41,6 +43,7 @@ export const LoginScreen: React.FC = () => {
     setSubmitting(true)
     try {
       await login(email.trim(), password)
+      setSignedInMsg(true)
     } finally {
       setSubmitting(false)
     }
@@ -96,6 +99,16 @@ export const LoginScreen: React.FC = () => {
               : 'Enter your work email and we will send a reset link.'}
           </p>
         </div>
+
+        {signedInMsg && !displayError && (
+          <div
+            role="status"
+            className="mb-4 flex items-center gap-2 rounded-2xl bg-emerald-50 px-3.5 py-2.5 text-[12px] font-semibold text-emerald-700 ring-1 ring-emerald-200/80"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            Signed in! Redirecting to your workspace...
+          </div>
+        )}
 
         {displayError && (
           <div
@@ -157,15 +170,26 @@ export const LoginScreen: React.FC = () => {
                     Forgot password?
                   </button>
                 </div>
-                <input
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full rounded-xl border border-zinc-200/80 bg-white px-3.5 py-2.5 text-[13px] text-brand-navy focus:border-brand-cyan focus:outline-none"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    className="w-full rounded-xl border border-zinc-200/80 bg-white py-2.5 pr-10 pl-3.5 text-[13px] text-brand-navy focus:border-brand-cyan focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-brand-navy"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
 
               <button

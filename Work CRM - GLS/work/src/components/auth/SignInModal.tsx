@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Lock, LogOut, X } from 'lucide-react'
+import { CheckCircle2, Eye, EyeOff, Lock, LogOut, X } from 'lucide-react'
 import { useAuth } from '@/app/auth'
 
 interface SignInModalProps {
@@ -11,7 +11,18 @@ export const SignInModal: React.FC<SignInModalProps> = ({ open, onClose }) => {
   const { user, error, login, signout } = useAuth()
   const [email, setEmail] = React.useState('')
   const [password, setPassword] = React.useState('')
+  const [showPassword, setShowPassword] = React.useState(false)
   const [submitting, setSubmitting] = React.useState(false)
+  const [justSignedIn, setJustSignedIn] = React.useState(false)
+
+  React.useEffect(() => {
+    if (!open || !justSignedIn || !user) return
+    const timer = window.setTimeout(() => {
+      setJustSignedIn(false)
+      onClose()
+    }, 800)
+    return () => window.clearTimeout(timer)
+  }, [open, justSignedIn, user, onClose])
 
   if (!open) return null
 
@@ -19,6 +30,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ open, onClose }) => {
     e.preventDefault()
     setSubmitting(true)
     await login(email.trim(), password)
+    setJustSignedIn(true)
     setSubmitting(false)
   }
 
@@ -55,8 +67,9 @@ export const SignInModal: React.FC<SignInModalProps> = ({ open, onClose }) => {
         {user ? (
           <div className="space-y-4">
             <div className="rounded-2xl bg-emerald-50/90 p-3.5 ring-1 ring-emerald-200/80">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-emerald-700">
-                Signed in as
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-emerald-700">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {justSignedIn ? 'Signed in! Redirecting...' : 'Signed in as'}
               </p>
               <p className="mt-1 truncate text-[13px] font-semibold text-brand-navy">
                 {user.email}
@@ -98,14 +111,24 @@ export const SignInModal: React.FC<SignInModalProps> = ({ open, onClose }) => {
               <label className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.04em] text-zinc-500">
                 Password
               </label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full rounded-xl border border-zinc-200/80 bg-white px-3.5 py-2 text-[13px] text-brand-navy focus:border-brand-cyan focus:outline-none"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-zinc-200/80 bg-white py-2 pr-10 pl-3.5 text-[13px] text-brand-navy focus:border-brand-cyan focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-brand-navy"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
             <button
               type="submit"
