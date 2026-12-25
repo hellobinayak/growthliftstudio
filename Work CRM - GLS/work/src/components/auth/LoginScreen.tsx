@@ -82,9 +82,11 @@ export const LoginScreen: React.FC = () => {
     <div className="flex min-h-screen w-full items-center justify-center px-4 py-10">
       <div className="glass-surface w-full max-w-[420px] rounded-[32px] p-8 shadow-[0_24px_60px_-24px_rgba(13,27,42,0.18)]">
         <div className="mb-7 flex flex-col items-center text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-navy font-display text-[17px] font-extrabold tracking-tight text-white shadow-sm">
-            W
-          </span>
+          <img
+            src="/gls-icon.png"
+            alt="Growth Lift Studio"
+            className="h-12 w-12 rounded-2xl object-cover shadow-sm"
+          />
           <h1 className="mt-4 font-display text-[22px] font-bold tracking-tight text-brand-navy">
             {mode === 'signin' ? 'Sign in to WORK' : 'Reset your password'}
           </h1>

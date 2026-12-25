@@ -92,9 +92,11 @@ export const AppLayout = () => {
           to="/"
           className="mb-3 flex items-center gap-2.5 rounded-2xl px-2 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan/60"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy font-display text-[13px] font-extrabold tracking-tight text-white shadow-sm">
-            W
-          </span>
+          <img
+            src="/gls-icon.png"
+            alt="Growth Lift Studio"
+            className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-sm"
+          />
           <div className="min-w-0">
             <p className="font-display text-[15px] font-bold leading-none tracking-tight text-brand-navy">
               WORK
