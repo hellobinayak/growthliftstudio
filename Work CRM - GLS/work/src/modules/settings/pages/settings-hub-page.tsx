@@ -126,11 +126,26 @@ export const SettingsHubPage = () => {
         }
         throw new Error(msg)
       }
+      if (typeof data === 'string') {
+        try {
+          const parsed = JSON.parse(data) as Record<string, unknown>
+          if ('error' in parsed && parsed.error) {
+            throw new Error(String(parsed.error))
+          }
+          setFnUnavailable(false)
+          return parsed
+        } catch (parseErr) {
+          if (parseErr instanceof Error && parseErr.message && !(parseErr instanceof SyntaxError)) {
+            throw parseErr
+          }
+          throw new Error('Unexpected response from manage-team-member Edge Function.')
+        }
+      }
       if (data && typeof data === 'object' && 'error' in data && data.error) {
         throw new Error(String((data as { error: unknown }).error))
       }
       setFnUnavailable(false)
-      return data as Record<string, unknown>
+      return (data ?? {}) as Record<string, unknown>
     },
     [],
   )
@@ -141,7 +156,10 @@ export const SettingsHubPage = () => {
       setTeamError(null)
       try {
         const data = await callTeamFunction({ action: 'list_members', workspaceId: wsId })
-        setMembers(Array.isArray(data.members) ? (data.members as MemberRow[]) : [])
+        if (!Array.isArray(data.members)) {
+          throw new Error(`Unexpected response from manage-team-member: ${JSON.stringify(data).slice(0, 120)}`)
+        }
+        setMembers(data.members as MemberRow[])
       } catch (err) {
         setTeamError(
           err instanceof Error
