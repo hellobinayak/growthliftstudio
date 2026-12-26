@@ -5,6 +5,7 @@ import {
   Bell,
   BookOpen,
   CheckSquare,
+  Download,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -60,6 +61,11 @@ export const AppLayout = () => {
   const [notifOpen, setNotifOpen] = React.useState(false)
   const [unreadCount, setUnreadCount] = React.useState(0)
   const [sidebarHovered, setSidebarHovered] = React.useState(false)
+  const [installPrompt, setInstallPrompt] = React.useState<{
+    prompt: () => Promise<void>
+    userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+  } | null>(null)
+  const [isInstalled, setIsInstalled] = React.useState(false)
   const [profileSummary, setProfileSummary] = React.useState<{
     fullName: string
     jobTitle: string
@@ -78,6 +84,46 @@ export const AppLayout = () => {
     setMoreOpen(false)
     setProfileMenuOpen(false)
   }, [pathname])
+
+  React.useEffect(() => {
+    const standalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      Boolean((window.navigator as { standalone?: boolean }).standalone)
+    if (standalone) setIsInstalled(true)
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault()
+      setInstallPrompt(
+        e as unknown as {
+          prompt: () => Promise<void>
+          userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+        },
+      )
+    }
+    const onAppInstalled = () => {
+      setIsInstalled(true)
+      setInstallPrompt(null)
+    }
+    window.addEventListener('beforeinstallprompt', onBeforeInstall)
+    window.addEventListener('appinstalled', onAppInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall)
+      window.removeEventListener('appinstalled', onAppInstalled)
+    }
+  }, [])
+
+  const handleInstallApp = async () => {
+    if (installPrompt) {
+      await installPrompt.prompt()
+      const choice = await installPrompt.userChoice
+      if (choice.outcome === 'accepted') setIsInstalled(true)
+      setInstallPrompt(null)
+      return
+    }
+    window.alert(
+      'To install GLS CRM:\n• Chrome / Edge desktop: click the Install icon in the address bar.\n• iPhone / iPad Safari: tap Share → Add to Home Screen.',
+    )
+  }
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -351,6 +397,19 @@ export const AppLayout = () => {
                   <Settings className="h-3.5 w-3.5 text-zinc-400" />
                   Settings
                 </button>
+                {!isInstalled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false)
+                      void handleInstallApp()
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12px] font-medium text-brand-cyan-ink hover:bg-cyan-50/70"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Install App
+                  </button>
+                )}
               </div>
 
               <div className="border-t border-zinc-100 pt-1">

@@ -1,0 +1,19 @@
+{
+  "name": "CRM — Growth Lift Studio",
+  "short_name": "GLS CRM",
+  "description": "Growth Lift Studio business operating system for CRM, calling, content, tasks, and knowledge.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#EEF3FA",
+  "theme_color": "#0D1B2A",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/gls-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
